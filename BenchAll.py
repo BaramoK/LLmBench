@@ -418,6 +418,59 @@ def print_report(results: list[Result]) -> None:
         print("† = au moins un run du groupe tronqué (finish_reason: length).")
 
 
+def _failed_agent_code(result: Result) -> bool:
+    return result.error is not None or result.tool_call_valid is not True
+
+
+def print_throughput_ranking(results: list[Result]) -> None:
+    """Classe les modèles par débit cumulé (Σ tokens / Σ secondes), hors ttft_simple.
+
+    Un modèle ayant raté au moins une validation agent_code est exclu.
+    """
+    grouped: dict[str, list[Result]] = {}
+    for result in results:
+        grouped.setdefault(result.target, []).append(result)
+
+    kept: dict[str, list[Result]] = {}
+    for target, group in grouped.items():
+        agent_results = [r for r in group if r.test.startswith("agent_code")]
+        if any(_failed_agent_code(r) for r in agent_results):
+            continue
+        kept[target] = group
+
+    rows: list[tuple[str, float | None]] = []
+    for target, group in kept.items():
+        usable = [
+            r for r in group
+            if r.test != "ttft_simple" and r.error is None
+            and r.completion_tokens is not None and r.generation_seconds is not None
+        ]
+        total_tokens = sum(r.completion_tokens for r in usable)
+        total_seconds = sum(r.generation_seconds for r in usable)
+        rows.append((target, total_tokens / total_seconds if total_seconds > 0 else None))
+
+    def sort_key(row: tuple[str, float | None]) -> tuple[int, float, str]:
+        return (0 if row[1] is not None else 1, -(row[1] or 0.0), row[0])
+
+    rows.sort(key=sort_key)
+    lignes: list[tuple[str, str]] = []
+    for rank, (target, tps) in enumerate(rows, start=1):
+        lignes.append((str(rank), f"{tps:.1f}" if tps is not None else "-"))
+    entetes = ("Rang", "Débit cumulé tok/s")
+    largeurs = [4, 18]
+    for ligne in (entetes, *lignes):
+        for colonne, cellule in enumerate(ligne):
+            largeurs[colonne] = max(largeurs[colonne], len(cellule))
+
+    def formater(cellules: tuple[str, ...]) -> str:
+        return " ".join(f"{c:<{l}}" for c, l in zip(cellules, largeurs))
+
+    print(chr(10) + "=== Classement par débit cumulé (hors ttft_simple) ===")
+    print(formater(entetes))
+    for ligne in lignes:
+        print(formater(ligne))
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--targets", type=Path, default=Path(__file__).with_name("targets.json"))
@@ -456,6 +509,7 @@ async def async_main(args: argparse.Namespace) -> int:
             print(f"Erreur: {exc}")
             return 2
     print_report(all_results)
+    print_throughput_ranking(all_results)
     if args.output:
         try:
             args.output.write_text(
