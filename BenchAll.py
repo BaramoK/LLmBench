@@ -1,0 +1,440 @@
+#!/usr/bin/env python3
+"""Benchmark TTFT, generation throughput, and a code-agent tool call.
+
+Each target may set its own API credential with ``token`` (or the legacy
+``api_key`` alias), for example:
+``{"base_url": "https://host/v1", "model": "model-id", "token": "..."}``.
+
+Install the runtime dependency with: python -m pip install openai
+Run with: python BenchAll.py --targets targets.json
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import asyncio
+import json
+import re
+import statistics
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+# Reprend l'idée de BenchCode.py : un contexte de projet volumineux.
+BIG_FILE = "\n\n".join(
+    f"def helper_{i}(x):\n    '''Helper {i}.'''\n    return x * {i} + {i % 7}"
+    for i in range(150)
+)
+SYSTEM = (
+    "Tu es un agent de code expert. Réponds avec du code Python correct et concis. "
+    "Si une tâche demande une modification de fichier, utilise l'outil fourni."
+)
+LARGE_PROMPT = (
+    f"Voici un module Python existant :\n```python\n{BIG_FILE}\n```\n"
+    "Analyse ce module, puis propose une fonction `summarize_helpers(n: int) -> dict` "
+    "qui calcule pour les n premiers helpers leur somme, leur minimum et leur maximum. "
+    "Donne le code Python complet, documenté, avec validation de n et quelques tests pytest. "
+    "Explique brièvement les cas limites."
+)
+CODE_CONTEXT = """# src/utils.py
+
+def normalize_name(name: str) -> str:
+    return name.strip().lower()
+
+
+def unique_names(names: list[str]) -> list[str]:
+    # TODO: preserve the first occurrence and normalized spelling
+    return names
+"""
+CODE_TASK = (
+    "Dans le contexte fourni, modifie src/utils.py : implémente unique_names pour "
+    "supprimer les doublons en ignorant majuscules et espaces, tout en conservant "
+    "la première forme d'origine et l'ordre. Utilise obligatoirement edit_file avec "
+    "path, old_str et new_str."
+)
+CODE_CONTEXT_RUST = """// src/utils.rs
+
+fn normalize_name(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
+fn unique_names(names: Vec<String>) -> Vec<String> {
+    // TODO: preserve the first occurrence and normalized spelling
+    names
+}
+"""
+CODE_TASK_RUST = (
+    "Dans le contexte fourni, modifie src/utils.rs : implémente unique_names pour "
+    "supprimer les doublons en ignorant majuscules et espaces, tout en conservant "
+    "la première forme d'origine et l'ordre. Utilise obligatoirement edit_file avec "
+    "path, old_str et new_str."
+)
+CODE_CONTEXT_LINUX = """#!/usr/bin/env bash
+# src/utils.sh
+
+normalize_name() {
+    printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
+}
+
+unique_names() {
+    # TODO: preserve the first occurrence and normalized spelling
+    printf '%s\n' "$@"
+}
+"""
+CODE_TASK_LINUX = (
+    "Dans le contexte fourni, modifie src/utils.sh : implémente unique_names pour "
+    "supprimer les doublons en ignorant majuscules et espaces, tout en conservant "
+    "la première forme d'origine et l'ordre. Utilise obligatoirement edit_file avec "
+    "path, old_str et new_str."
+)
+CODE_CONTEXT_PS = """# src/utils.ps1
+
+function Normalize-Name {
+    param([string]$Name)
+    $Name.Trim().ToLowerInvariant()
+}
+
+function Get-UniqueNames {
+    param([string[]]$Names)
+    # TODO: preserve the first occurrence and normalized spelling
+    return $Names
+}
+"""
+CODE_TASK_PS = (
+    "Dans le contexte fourni, modifie src/utils.ps1 : implémente Get-UniqueNames pour "
+    "supprimer les doublons en ignorant majuscules et espaces, tout en conservant "
+    "la première forme d'origine et l'ordre. Utilise obligatoirement edit_file avec "
+    "path, old_str et new_str."
+)
+
+EDIT_FILE_TOOL = [{
+    "type": "function",
+    "function": {
+        "name": "edit_file",
+        "description": "Remplace une portion exacte d'un fichier du projet.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"},
+                "old_str": {"type": "string"},
+                "new_str": {"type": "string"},
+            },
+            "required": ["path", "old_str", "new_str"],
+        },
+    },
+}]
+
+@dataclass
+class Result:
+    target: str
+    model: str
+    test: str
+    run: int
+    ttft_seconds: float | None = None
+    generation_seconds: float | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    prefill_tokens_per_second: float | None = None
+    decode_tokens_per_second: float | None = None
+    token_count_source: str | None = None
+    code_valid: bool | None = None
+    tool_call_valid: bool | None = None
+    error: str | None = None
+
+
+def load_targets(path: Path) -> list[dict[str, str]]:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Impossible de lire {path}: {exc}") from exc
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("Le fichier targets doit contenir une liste JSON non vide.")
+    targets = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            raise ValueError(f"Cible #{index + 1}: une entrée doit être un objet JSON.")
+        base_url, model = item.get("base_url"), item.get("model")
+        if not isinstance(base_url, str) or not base_url.strip():
+            raise ValueError(f"Cible #{index + 1}: champ base_url absent ou vide.")
+        if not isinstance(model, str) or not model.strip():
+            raise ValueError(f"Cible #{index + 1}: champ model absent ou vide.")
+        token = item.get("token")
+        api_key = item.get("api_key")
+        if token is not None and not isinstance(token, str):
+            raise ValueError(f"Cible #{index + 1}: champ token doit être une chaîne.")
+        if api_key is not None and not isinstance(api_key, str):
+            raise ValueError(f"Cible #{index + 1}: champ api_key doit être une chaîne.")
+        targets.append({
+            "name": str(item.get("name") or model),
+            "base_url": base_url.strip(),
+            "model": model.strip(),
+            "api_key": token or api_key or "x",
+        })
+    return targets
+
+
+def _has_output(delta: Any) -> bool:
+    return bool(
+        getattr(delta, "content", None)
+        or getattr(delta, "reasoning_content", None)
+        or getattr(delta, "tool_calls", None)
+    )
+
+
+async def run_stream(
+    client: Any,
+    target: dict[str, str],
+    test_name: str,
+    messages: list[dict[str, str]],
+    max_tokens: int,
+    run_number: int,
+    tools: list[dict[str, Any]] | None = None,
+) -> Result:
+    result = Result(target=target["name"], model=target["model"], test=test_name, run=run_number)
+    start = time.perf_counter()
+    first_output: float | None = None
+    end: float | None = None
+    chunk_count = 0
+    text_parts: list[str] = []
+    tool_parts: dict[int, str] = {}
+    tool_names: dict[int, str] = {}
+    try:
+        params: dict[str, Any] = {
+            "model": target["model"], "messages": messages, "max_tokens": max_tokens,
+            "temperature": 0, "stream": True, "stream_options": {"include_usage": True},
+        }
+        if tools:
+            params["tools"] = tools
+        stream = await client.chat.completions.create(**params)
+        async for chunk in stream:
+            usage = getattr(chunk, "usage", None)
+            if usage:
+                prompt_count = getattr(usage, "prompt_tokens", None)
+                completion_count = getattr(usage, "completion_tokens", None)
+                if prompt_count is not None:
+                    result.prompt_tokens = prompt_count
+                if completion_count is not None:
+                    result.completion_tokens = completion_count
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            content = getattr(delta, "content", None)
+            if content:
+                text_parts.append(content)
+            if _has_output(delta):
+                if first_output is None:
+                    first_output = time.perf_counter()
+                chunk_count += 1
+            for call in getattr(delta, "tool_calls", None) or []:
+                index = getattr(call, "index", 0) or 0
+                function = getattr(call, "function", None)
+                if function:
+                    if getattr(function, "name", None):
+                        tool_names[index] = function.name
+                    arguments = getattr(function, "arguments", None)
+                    if arguments:
+                        tool_parts[index] = tool_parts.get(index, "") + arguments
+        end = time.perf_counter()
+    except Exception as exc:  # Une cible en erreur ne doit pas arrêter les autres.
+        result.error = f"{type(exc).__name__}: {str(exc)[:300]}"
+        return result
+
+    if first_output is None or end is None:
+        result.error = "Aucun contenu, raisonnement ou appel d'outil reçu."
+        return result
+    result.ttft_seconds = first_output - start
+    result.generation_seconds = max(0.0, end - first_output)
+    if result.completion_tokens is not None:
+        result.token_count_source = "usage serveur"
+    else:
+        result.completion_tokens = chunk_count
+        result.token_count_source = "approximation: chunks de sortie"
+    if result.prompt_tokens and result.ttft_seconds > 0:
+        result.prefill_tokens_per_second = result.prompt_tokens / result.ttft_seconds
+    if result.completion_tokens is not None and result.generation_seconds > 0:
+        result.decode_tokens_per_second = result.completion_tokens / result.generation_seconds
+
+    if test_name == "prompt_long":
+        result.code_valid = _contains_valid_python("".join(text_parts))
+    elif test_name.startswith("agent_code"):
+        parsed_calls = []
+        for index, arguments in tool_parts.items():
+            try:
+                parsed_calls.append((tool_names.get(index), json.loads(arguments)))
+            except json.JSONDecodeError:
+                continue
+        result.tool_call_valid = any(
+            name == "edit_file" and isinstance(args, dict)
+            and all(key in args for key in ("path", "old_str", "new_str"))
+            for name, args in parsed_calls
+        )
+    return result
+
+
+def _contains_valid_python(text: str) -> bool:
+    blocks = []
+    fenced_sections = text.split("```")[1::2]
+    for section in fenced_sections:
+        lines = section.splitlines()
+        if lines and lines[0].strip().lower() in ("python", "py"):
+            lines = lines[1:]
+        blocks.append(chr(10).join(lines).strip())
+    if not blocks:
+        return False
+    try:
+        for block in blocks:
+            ast.parse(block)
+    except SyntaxError:
+        return False
+    return True
+
+
+
+async def benchmark_target(
+    target: dict[str, str], runs: int, max_tokens: int, api_key_override: str | None
+) -> list[Result]:
+    try:
+        from openai import AsyncOpenAI
+    except ImportError as exc:
+        raise RuntimeError(
+            "Le paquet openai est requis pour lancer le benchmark. "
+            "Installe-le avec: python -m pip install openai"
+        ) from exc
+    client = AsyncOpenAI(
+        base_url=target["base_url"], api_key=api_key_override or target["api_key"], timeout=600
+    )
+    results: list[Result] = []
+    try:
+        print(f"\n--- {target['name']} ({target['model']}) ---")
+        warmup = await run_stream(
+            client, target, "warmup", [{"role": "user", "content": "Réponds simplement : prêt."}], 32, 0
+        )
+        if warmup.error:
+            print(f"Warm-up en erreur: {warmup.error}")
+        tests = [
+            ("ttft_simple", [{"role": "user", "content": "Explique en une phrase ce qu'est la gravité."}], 128, None),
+            ("prompt_long", [
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": LARGE_PROMPT},
+            ], max_tokens, None),
+            ("agent_code", [
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": "Contexte du projet:" + chr(10) + CODE_CONTEXT + chr(10) * 2 + CODE_TASK},
+            ], 512, EDIT_FILE_TOOL),
+            ("agent_code_rust", [
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": "Contexte du projet:" + chr(10) + CODE_CONTEXT_RUST + chr(10) * 2 + CODE_TASK_RUST},
+            ], 512, EDIT_FILE_TOOL),
+            ("agent_code_linux", [
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": "Contexte du projet:" + chr(10) + CODE_CONTEXT_LINUX + chr(10) * 2 + CODE_TASK_LINUX},
+            ], 512, EDIT_FILE_TOOL),
+            ("agent_code_powershell", [
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": "Contexte du projet:" + chr(10) + CODE_CONTEXT_PS + chr(10) * 2 + CODE_TASK_PS},
+            ], 512, EDIT_FILE_TOOL),
+        ]
+        for test_name, messages, output_limit, tools in tests:
+            for run_number in range(1, runs + 1):
+                result = await run_stream(
+                    client, target, test_name, messages, output_limit, run_number, tools
+                )
+                results.append(result)
+                if result.error:
+                    print(f"{test_name} run {run_number}: ERREUR — {result.error}")
+                else:
+                    tps = result.decode_tokens_per_second
+                    tps_text = f"{tps:.1f} tok/s" if tps is not None else "débit indisponible"
+                    print(
+                        f"{test_name} run {run_number}: TTFT {result.ttft_seconds:.3f}s, "
+                        f"{tps_text}, sortie {result.completion_tokens} tokens "
+                        f"({result.token_count_source})"
+                    )
+    finally:
+        await client.close()
+    return results
+
+
+def median(values: list[float | int | None]) -> float | None:
+    available = [value for value in values if value is not None]
+    return statistics.median(available) if available else None
+
+
+def print_report(results: list[Result]) -> None:
+    print(chr(10) + "=== Résumé (médianes) ===")
+    print(f"{'Cible':<38} {'Test':<16} {'TTFT':>9} {'Débit tok/s':>13} {'Tokens':>9} {'Validation':>12}")
+    grouped: dict[tuple[str, str], list[Result]] = {}
+    for result in results:
+        grouped.setdefault((result.target, result.test), []).append(result)
+    for (target, test_name), group in grouped.items():
+        good = [result for result in group if result.error is None]
+        if not good:
+            print(f"{target[:38]:<38} {test_name:<16} {'ERREUR':>9} {'-':>13} {'-':>9} {'-':>12}")
+            continue
+        flags = [r.code_valid for r in good if r.code_valid is not None]
+        flags += [r.tool_call_valid for r in good if r.tool_call_valid is not None]
+        validation = f"{sum(flags)}/{len(flags)}" if flags else "-"
+        ttft = median([r.ttft_seconds for r in good])
+        tps = median([r.decode_tokens_per_second for r in good])
+        tokens = median([r.completion_tokens for r in good])
+        print(
+            f"{target[:38]:<38} {test_name:<16} "
+            f"{ttft if ttft is not None else 0:>8.3f}s "
+            f"{tps if tps is not None else 0:>13.1f} "
+            f"{tokens if tokens is not None else 0:>9.0f} {validation:>12}"
+        )
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--targets", type=Path, default=Path(__file__).with_name("targets.json"))
+    parser.add_argument("--runs", type=int, default=1, help="Nombre de répétitions par test (défaut: 1).")
+    parser.add_argument("--max-tokens", type=int, default=1024, help="Limite de sortie du prompt long.")
+    parser.add_argument("--api-key", help="Remplace la clé configurée pour toutes les cibles (défaut: x).")
+    parser.add_argument("--output", type=Path, help="Écrit les résultats détaillés au format JSON.")
+    parser.add_argument("--dry-run", action="store_true", help="Valide et affiche les cibles sans contacter les modèles.")
+    return parser.parse_args()
+
+
+async def async_main(args: argparse.Namespace) -> int:
+    if args.runs < 1 or args.max_tokens < 1:
+        print("Erreur: --runs et --max-tokens doivent être supérieurs à zéro.")
+        return 2
+    try:
+        targets = load_targets(args.targets)
+    except ValueError as exc:
+        print(f"Erreur de configuration: {exc}")
+        return 2
+    if args.dry_run:
+        print(f"Configuration valide: {len(targets)} cible(s) dans {args.targets}")
+        for target in targets:
+            print(f"- {target['name']}: {target['model']} @ {target['base_url']}")
+        return 0
+    all_results: list[Result] = []
+    for target in targets:
+        try:
+            all_results.extend(await benchmark_target(target, args.runs, args.max_tokens, args.api_key))
+        except RuntimeError as exc:
+            print(f"Erreur: {exc}")
+            return 2
+    print_report(all_results)
+    if args.output:
+        try:
+            args.output.write_text(
+                json.dumps([asdict(result) for result in all_results], ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            print(chr(10) + f"Résultats détaillés écrits dans {args.output}")
+        except OSError as exc:
+            print(f"Erreur d'écriture de {args.output}: {exc}")
+            return 2
+    return 0
+
+
+def main() -> int:
+    return asyncio.run(async_main(parse_args()))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

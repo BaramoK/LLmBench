@@ -1,0 +1,20 @@
+[
+  {
+    "name": "glm-5.3-flash",
+    "base_url": "https://api.mammouth.ai/v1",
+    "model": "glm-5.3-flash",
+    "token": "xxxx"
+  },
+  {
+    "name": "deepseek-v4.1-flash-1017",
+    "base_url": "https://api.mammouth.ai/v1",
+    "model": "deepseek-v4.1-flash-1017",
+    "token": "xxxxxxx"
+  },
+  {
+    "name": "Qwen4 35B A3B Uncensored",
+    "base_url": "http://localhost:10100/inference/v1",
+    "model": "hf:OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF/Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+  }
+
+]
