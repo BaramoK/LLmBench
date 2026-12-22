@@ -138,6 +138,7 @@ class Result:
     prefill_tokens_per_second: float | None = None
     decode_tokens_per_second: float | None = None
     token_count_source: str | None = None
+    finish_reason: str | None = None
     code_valid: bool | None = None
     tool_call_valid: bool | None = None
     error: str | None = None
@@ -218,7 +219,11 @@ async def run_stream(
                     result.completion_tokens = completion_count
             if not chunk.choices:
                 continue
-            delta = chunk.choices[0].delta
+            choice = chunk.choices[0]
+            reason = getattr(choice, "finish_reason", None)
+            if reason:
+                result.finish_reason = str(reason)
+            delta = choice.delta
             content = getattr(delta, "content", None)
             if content:
                 text_parts.append(content)
@@ -292,7 +297,11 @@ def _contains_valid_python(text: str) -> bool:
 
 
 async def benchmark_target(
-    target: dict[str, str], runs: int, max_tokens: int, api_key_override: str | None
+    target: dict[str, str],
+    runs: int,
+    max_tokens: int,
+    agent_max_tokens: int,
+    api_key_override: str | None,
 ) -> list[Result]:
     try:
         from openai import AsyncOpenAI
@@ -321,19 +330,19 @@ async def benchmark_target(
             ("agent_code_python", [
                 {"role": "system", "content": SYSTEM},
                 {"role": "user", "content": "Contexte du projet:" + chr(10) + CODE_CONTEXT + chr(10) * 2 + CODE_TASK},
-            ], 512, EDIT_FILE_TOOL),
+            ], agent_max_tokens, EDIT_FILE_TOOL),
             ("agent_code_rust", [
                 {"role": "system", "content": SYSTEM},
                 {"role": "user", "content": "Contexte du projet:" + chr(10) + CODE_CONTEXT_RUST + chr(10) * 2 + CODE_TASK_RUST},
-            ], 512, EDIT_FILE_TOOL),
+            ], agent_max_tokens, EDIT_FILE_TOOL),
             ("agent_code_linux", [
                 {"role": "system", "content": SYSTEM},
                 {"role": "user", "content": "Contexte du projet:" + chr(10) + CODE_CONTEXT_LINUX + chr(10) * 2 + CODE_TASK_LINUX},
-            ], 512, EDIT_FILE_TOOL),
+            ], agent_max_tokens, EDIT_FILE_TOOL),
             ("agent_code_powershell", [
                 {"role": "system", "content": SYSTEM},
                 {"role": "user", "content": "Contexte du projet:" + chr(10) + CODE_CONTEXT_PS + chr(10) * 2 + CODE_TASK_PS},
-            ], 512, EDIT_FILE_TOOL),
+            ], agent_max_tokens, EDIT_FILE_TOOL),
         ]
         for test_name, messages, output_limit, tools in tests:
             for run_number in range(1, runs + 1):
@@ -370,6 +379,7 @@ def print_report(results: list[Result]) -> None:
     alignements = ("<", "<", ">", ">", ">", ">")
     largeurs = [38, 16, 9, 13, 9, 12]          # largeurs minimales (rendu d'origine)
     lignes: list[tuple[str, str, str, str, str, str]] = []
+    any_truncated = False
     for (target, test_name), group in grouped.items():
         good = [result for result in group if result.error is None]
         if not good:
@@ -378,6 +388,9 @@ def print_report(results: list[Result]) -> None:
         flags = [r.code_valid for r in good if r.code_valid is not None]
         flags += [r.tool_call_valid for r in good if r.tool_call_valid is not None]
         validation = f"{sum(flags)}/{len(flags)}" if flags else "-"
+        if any(r.finish_reason == "length" for r in good):
+            any_truncated = True
+            validation += " †"
         ttft = median([r.ttft_seconds for r in good])
         tps = median([r.decode_tokens_per_second for r in good])
         tokens = median([r.completion_tokens for r in good])
@@ -401,6 +414,8 @@ def print_report(results: list[Result]) -> None:
     print(formater(entetes))
     for ligne in lignes:
         print(formater(ligne))
+    if any_truncated:
+        print("† = au moins un run du groupe tronqué (finish_reason: length).")
 
 
 def parse_args() -> argparse.Namespace:
@@ -408,6 +423,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--targets", type=Path, default=Path(__file__).with_name("targets.json"))
     parser.add_argument("--runs", type=int, default=1, help="Nombre de répétitions par test (défaut: 1).")
     parser.add_argument("--max-tokens", type=int, default=1024, help="Limite de sortie du prompt long.")
+    parser.add_argument("--agent-max-tokens", type=int, default=2048, help="Limite de sortie des tests agent_code_* (défaut: 2048).")
     parser.add_argument("--api-key", help="Remplace la clé configurée pour toutes les cibles (défaut: x).")
     parser.add_argument("--output", type=Path, help="Écrit les résultats détaillés au format JSON.")
     parser.add_argument("--dry-run", action="store_true", help="Valide et affiche les cibles sans contacter les modèles.")
@@ -415,8 +431,8 @@ def parse_args() -> argparse.Namespace:
 
 
 async def async_main(args: argparse.Namespace) -> int:
-    if args.runs < 1 or args.max_tokens < 1:
-        print("Erreur: --runs et --max-tokens doivent être supérieurs à zéro.")
+    if args.runs < 1 or args.max_tokens < 1 or args.agent_max_tokens < 1:
+        print("Erreur: --runs, --max-tokens et --agent-max-tokens doivent être supérieurs à zéro.")
         return 2
     try:
         targets = load_targets(args.targets)
@@ -431,7 +447,11 @@ async def async_main(args: argparse.Namespace) -> int:
     all_results: list[Result] = []
     for target in targets:
         try:
-            all_results.extend(await benchmark_target(target, args.runs, args.max_tokens, args.api_key))
+            all_results.extend(
+                await benchmark_target(
+                    target, args.runs, args.max_tokens, args.agent_max_tokens, args.api_key
+                )
+            )
         except RuntimeError as exc:
             print(f"Erreur: {exc}")
             return 2
