@@ -363,14 +363,17 @@ def median(values: list[float | int | None]) -> float | None:
 
 def print_report(results: list[Result]) -> None:
     print(chr(10) + "=== Résumé (médianes) ===")
-    print(f"{'Cible':<38} {'Test':<16} {'TTFT':>9} {'Débit tok/s':>13} {'Tokens':>9} {'Validation':>12}")
     grouped: dict[tuple[str, str], list[Result]] = {}
     for result in results:
         grouped.setdefault((result.target, result.test), []).append(result)
+    entetes = ("Cible", "Test", "TTFT", "Débit tok/s", "Tokens", "Validation")
+    alignements = ("<", "<", ">", ">", ">", ">")
+    largeurs = [38, 16, 9, 13, 9, 12]          # largeurs minimales (rendu d'origine)
+    lignes: list[tuple[str, str, str, str, str, str]] = []
     for (target, test_name), group in grouped.items():
         good = [result for result in group if result.error is None]
         if not good:
-            print(f"{target[:38]:<38} {test_name:<16} {'ERREUR':>9} {'-':>13} {'-':>9} {'-':>12}")
+            lignes.append((target, test_name, "ERREUR", "-", "-", "-"))
             continue
         flags = [r.code_valid for r in good if r.code_valid is not None]
         flags += [r.tool_call_valid for r in good if r.tool_call_valid is not None]
@@ -378,12 +381,26 @@ def print_report(results: list[Result]) -> None:
         ttft = median([r.ttft_seconds for r in good])
         tps = median([r.decode_tokens_per_second for r in good])
         tokens = median([r.completion_tokens for r in good])
-        print(
-            f"{target[:38]:<38} {test_name:<16} "
-            f"{ttft if ttft is not None else 0:>8.3f}s "
-            f"{tps if tps is not None else 0:>13.1f} "
-            f"{tokens if tokens is not None else 0:>9.0f} {validation:>12}"
+        lignes.append((
+            target, test_name,
+            f"{ttft if ttft is not None else 0:.3f}s",
+            f"{tps if tps is not None else 0:.1f}",
+            f"{tokens if tokens is not None else 0:.0f}",
+            validation,
+        ))
+    for ligne in (entetes, *lignes):             # élargit une colonne si une cellule déborde
+        for colonne, cellule in enumerate(ligne):
+            largeurs[colonne] = max(largeurs[colonne], len(cellule))
+
+    def formater(cellules: tuple[str, ...]) -> str:
+        return " ".join(
+            f"{cellule:{align}{largeur}}"
+            for cellule, align, largeur in zip(cellules, alignements, largeurs)
         )
+
+    print(formater(entetes))
+    for ligne in lignes:
+        print(formater(ligne))
 
 
 def parse_args() -> argparse.Namespace:
