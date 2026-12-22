@@ -318,7 +318,7 @@ async def benchmark_target(
                 {"role": "system", "content": SYSTEM},
                 {"role": "user", "content": LARGE_PROMPT},
             ], max_tokens, None),
-            ("agent_code", [
+            ("agent_code_python", [
                 {"role": "system", "content": SYSTEM},
                 {"role": "user", "content": "Contexte du projet:" + chr(10) + CODE_CONTEXT + chr(10) * 2 + CODE_TASK},
             ], 512, EDIT_FILE_TOOL),
