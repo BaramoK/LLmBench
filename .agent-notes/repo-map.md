@@ -14,8 +14,9 @@ décodage (tok/s) et la qualité de sortie (code Python valide, appel d'outil
 ## Arborescence
 
 - `BenchAll.py` — banc d'essai principal (async, client OpenAI) : cibles, tests,
-  dataclass `Result`, `print_report`, CLI (`--dry-run`, `--runs`, `--max-tokens`,
-  `--api-key`, `--output`).
+  dataclass `Result` (dont `finish_reason`), `print_report` (marqueur † de
+  troncature), CLI (`--dry-run`, `--runs`, `--max-tokens`,
+  `--agent-max-tokens`, `--api-key`, `--output`).
 - `archives/Bench.py`, `archives/BenchCode.py` — anciennes versions (mono-test,
   largeurs figées) ; conservées pour référence, ne pas modifier.
 - `targets.json` — configuration des cibles (base_url, model, token) ; ignoré par git.

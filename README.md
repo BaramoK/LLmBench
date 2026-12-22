@@ -52,9 +52,10 @@ Champs :
 ## Scénarios et prompts envoyés
 
 Le banc envoie ses prompts tels quels : voici les textes exacts, pour reproduire
-ou comparer une mesure. `--runs` / `--max-tokens` ne changent que le nombre de
-répétitions et la limite de sortie, jamais le texte. Tous les tests tournent en
-streaming avec `temperature=0` ; une cible en erreur n'arrête pas les autres.
+ou comparer une mesure. `--runs` / `--max-tokens` / `--agent-max-tokens` ne
+changent que le nombre de répétitions et les limites de sortie, jamais le texte.
+Tous les tests tournent en streaming avec `temperature=0` ; une cible en erreur
+n'arrête pas les autres.
 
 Message système commun (envoyé pour `prompt_long` et les tests `agent_code`) :
 
@@ -97,7 +98,7 @@ Donne le code Python complet, documenté, avec validation de n et quelques tests
 pytest. Explique brièvement les cas limites.
 ````
 
-### 4. `agent_code_python` — 512 tokens, avec l'outil `edit_file` fourni
+### 4. `agent_code_python` — limite `--agent-max-tokens` (défaut 2048), avec l'outil `edit_file` fourni
 
 - system : le message système ci-dessus
 - user :
@@ -143,8 +144,8 @@ Outil déclaré pour les tests `agent_code*` :
 ```
 
 Les trois autres variantes, chacune avec le même message système, le même outil
-`edit_file` et 512 tokens de limite de sortie ; seule change la nature du fichier
-à modifier :
+`edit_file` et la même limite de sortie (`--agent-max-tokens`, défaut 2048) ;
+seule change la nature du fichier à modifier :
 
 - `agent_code_rust` : le contexte projet est un fichier Rust (`src/utils.rs`,
   fonctions `normalize_name` / `unique_names` en Rust).
@@ -160,6 +161,8 @@ Validations produites par chaque test :
 - `agent_code_python`, `agent_code_rust`, `agent_code_linux`,
   `agent_code_powershell` : `tool_call_valid` = au moins un appel `edit_file`
   dont les arguments JSON contiennent bien `path`, `old_str` et `new_str`.
+- `finish_reason` est capturé pour chaque run : une run terminée sur `length`
+  est tronquée et marquée `†` dans le résumé (voir ci-dessous).
 - `token_count_source` indique si les tokens viennent du `usage` du serveur
   (`"usage serveur"`) ou d'un comptage de chunks de sortie
   (`"approximation: chunks de sortie"`).
@@ -167,9 +170,10 @@ Validations produites par chaque test :
 ### Résumé
 
 `print_report` groupe les runs par (cible, test) et affiche la médiane de TTFT,
-de débit et de tokens ; la colonne « Validation » donne le ratio de runs valides.
-Les colonnes sont alignées avec des largeurs dynamiques ; un groupe sans run
-valide affiche `ERREUR`.
+de débit et de tokens ; la colonne « Validation » donne le ratio de runs valides,
+un `†` signalant qu'au moins un run du groupe a été tronqué
+(`finish_reason: length`). Les colonnes sont alignées avec des largeurs
+dynamiques ; un groupe sans run valide affiche `ERREUR`.
 
 ## Mesures dérivées
 
@@ -192,14 +196,16 @@ Options :
 | --- | --- | --- |
 | `--targets` | `targets.json` (à côté du script) | Fichier de configuration des cibles |
 | `--runs` | `1` | Répétitions par test ; le résumé prend la médiane |
-| `--max-tokens` | `1024` | Limite de sortie du prompt long (tests `agent_code` figés à 512) |
+| `--max-tokens` | `1024` | Limite de sortie du prompt long |
+| `--agent-max-tokens` | `2048` | Limite de sortie des tests `agent_code_*` |
 | `--api-key` | clé de chaque cible | Remplace la clé pour toutes les cibles |
 | `--output` | — | Écrit les résultats détaillés au format JSON |
 | `--dry-run` | — | Valide et affiche les cibles, sans contacter les modèles |
 
 Sortie : une ligne par run pendant l'exécution, puis le résumé en médianes ;
 `--output` ajoute le détail complet (dataclass `Result` : cible, modèle, test,
-run, tokens, débits, validations, erreur). Codes de sortie : `0` succès ;
+run, tokens, débits, validations, `finish_reason`, erreur). Codes de sortie :
+`0` succès ;
 `2` erreur de configuration, d'arguments ou d'écriture.
 
 ## Versions archivées
