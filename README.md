@@ -79,13 +79,15 @@ n'arrête pas les autres.
 python3 BenchAll.py                          # cibles de targets.json par défaut
 python3 BenchAll.py --dry-run                # valide la config sans appel modèle
 python3 BenchAll.py --runs 3 --output results.json
+python3 BenchAll.py --targets targets_Remote_API.json    # choisir un autre fichier de cibles
+python3 BenchAll.py --targets targets_Local_API.json
 ```
 
 Options :
 
 | Option | Défaut | Effet |
 | --- | --- | --- |
-| `--targets` | `targets.json` (à côté du script) | Fichier de configuration des cibles |
+| `--targets` | `targets.json` (à côté du script) | Fichier de configuration des cibles ; permet de choisir entre `targets_Local_API.json` et `targets_Remote_API.json` : `--targets targets_Remote_API.json` |
 | `--runs` | `1` | Répétitions par test ; le résumé prend la médiane |
 | `--max-tokens` | `1024` | Limite de sortie du prompt long |
 | `--agent-max-tokens` | `2048` | Limite de sortie des tests `agent_code_*` |

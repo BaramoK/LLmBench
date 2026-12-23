@@ -21,6 +21,7 @@ décodage (tok/s) et la qualité de sortie (code Python valide, appel d'outil
 - `archives/Bench.py`, `archives/BenchCode.py` — anciennes versions (mono-test,
   largeurs figées) ; conservées pour référence, ne pas modifier.
 - `targets.json` — configuration des cibles (base_url, model, token) ; ignoré par git.
+- `targets_Local_API.json`, `targets_Remote_API.json` — variantes de cibles ; se choisissent via `--targets <fichier>` (défaut inchangé : `targets.json`).
 - `targets _examle.json` — exemple de configuration (note : espace dans le nom).
 - `README.md` — description du projet + exemple de `targets.json`.
 - `TESTS.md` — détail des tests : prompts exacts, outil `edit_file`, validations,
