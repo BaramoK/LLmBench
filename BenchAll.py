@@ -422,8 +422,8 @@ def _failed_agent_code(result: Result) -> bool:
     return result.error is not None or result.tool_call_valid is not True
 
 
-def print_throughput_ranking(results: list[Result]) -> None:
-    """Classe les modèles par débit cumulé (Σ tokens / Σ secondes), hors ttft_simple.
+def compute_throughput_ranking(results: list[Result]) -> list[dict[str, object]]:
+    """Classe les modèles par débit moyen pondéré (Σ tokens / Σ secondes), hors ttft_simple.
 
     Un modèle ayant raté au moins une validation agent_code est exclu.
     """
@@ -453,10 +453,19 @@ def print_throughput_ranking(results: list[Result]) -> None:
         return (0 if row[1] is not None else 1, -(row[1] or 0.0), row[0])
 
     rows.sort(key=sort_key)
-    lignes: list[tuple[str, str, str]] = []
-    for rank, (target, tps) in enumerate(rows, start=1):
-        lignes.append((str(rank), target, f"{tps:.1f}" if tps is not None else "-"))
-    entetes = ("Rang", "Modèle", "Débit cumulé tok/s")
+    return [
+        {"rang": rank, "model": target, "debit": tps}
+        for rank, (target, tps) in enumerate(rows, start=1)
+    ]
+
+
+def print_throughput_ranking(results: list[Result]) -> None:
+    ranking = compute_throughput_ranking(results)
+    lignes: list[tuple[str, str, str]] = [
+        (str(entry["rang"]), str(entry["model"]), f"{entry['debit']:.1f}" if entry["debit"] is not None else "-")
+        for entry in ranking
+    ]
+    entetes = ("Rang", "Modèle", "Débit moyen pondéré en tok/s")
     largeurs = [4, 18, 18]
     for ligne in (entetes, *lignes):
         for colonne, cellule in enumerate(ligne):
@@ -465,7 +474,7 @@ def print_throughput_ranking(results: list[Result]) -> None:
     def formater(cellules: tuple[str, ...]) -> str:
         return " ".join(f"{c:<{l}}" for c, l in zip(cellules, largeurs))
 
-    print(chr(10) + "=== Classement par débit cumulé (hors ttft_simple) ===")
+    print(chr(10) + "=== Classement par débit moyen pondéré (hors ttft_simple) ===")
     print(formater(entetes))
     for ligne in lignes:
         print(formater(ligne))
@@ -513,7 +522,14 @@ async def async_main(args: argparse.Namespace) -> int:
     if args.output:
         try:
             args.output.write_text(
-                json.dumps([asdict(result) for result in all_results], ensure_ascii=False, indent=2) + "\n",
+                json.dumps(
+                    {
+                        "results": [asdict(result) for result in all_results],
+                        "classement": compute_throughput_ranking(all_results),
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ) + "\n",
                 encoding="utf-8",
             )
             print(chr(10) + f"Résultats détaillés écrits dans {args.output}")

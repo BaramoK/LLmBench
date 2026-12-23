@@ -209,7 +209,7 @@ un `†` signalant qu'au moins un run du groupe a été tronqué
 dynamiques ; un groupe sans run valide affiche `ERREUR`.
 
 Après le résumé, `print_throughput_ranking` affiche un classement des modèles par
-**débit cumulé** (`Σ completion_tokens / Σ generation_seconds`, tous tests et tous
+**débit moyen pondéré** (`Σ completion_tokens / Σ generation_seconds`, tous tests et tous
 runs confondus), en ignorant `ttft_simple`. Un modèle ayant raté au moins une
 validation `agent_code` (tool call invalide, erreur réseau ou validation absente)
 est exclu du classement.
