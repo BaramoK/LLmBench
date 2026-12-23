@@ -98,15 +98,93 @@ Outil déclaré pour les tests `agent_code*` :
 }
 ```
 
-Les trois autres variantes, chacune avec le même message système, le même outil
+Les trois autres variantes partagent le même message système, le même outil
 `edit_file` et la même limite de sortie (`--agent-max-tokens`, défaut 2048) ;
-seule change la nature du fichier à modifier :
+seule change la nature du fichier à modifier.
 
-- `agent_code_rust` : le contexte projet est un fichier Rust (`src/utils.rs`,
-  fonctions `normalize_name` / `unique_names` en Rust).
-- `agent_code_linux` : le contexte projet est un script bash (`src/utils.sh`).
-- `agent_code_powershell` : le contexte projet est un script PowerShell
-  (`src/utils.ps1`, fonctions `Normalize-Name` / `Get-UniqueNames`).
+### 5. `agent_code_rust` — limite `--agent-max-tokens` (défaut 2048)
+
+- system : le message système commun ci-dessus
+- user :
+
+````text
+Contexte du projet:
+// src/utils.rs
+
+fn normalize_name(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
+fn unique_names(names: Vec<String>) -> Vec<String> {
+    // TODO: preserve the first occurrence and normalized spelling
+    names
+}
+
+
+Dans le contexte fourni, modifie src/utils.rs : implémente unique_names pour
+supprimer les doublons en ignorant majuscules et espaces, tout en conservant
+la première forme d'origine et l'ordre. Utilise obligatoirement edit_file avec
+path, old_str et new_str.
+````
+
+Validation : `tool_call_valid` (même définition que `agent_code_python`).
+
+### 6. `agent_code_linux` — limite `--agent-max-tokens` (défaut 2048)
+
+- system : le message système commun ci-dessus
+- user :
+
+````text
+Contexte du projet:
+#!/usr/bin/env bash
+# src/utils.sh
+
+normalize_name() {
+    printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
+}
+
+unique_names() {
+    # TODO: preserve the first occurrence and normalized spelling
+    printf '%s\n' "$@"
+}
+
+
+Dans le contexte fourni, modifie src/utils.sh : implémente unique_names pour
+supprimer les doublons en ignorant majuscules et espaces, tout en conservant
+la première forme d'origine et l'ordre. Utilise obligatoirement edit_file avec
+path, old_str et new_str.
+````
+
+Validation : `tool_call_valid` (même définition que `agent_code_python`).
+
+### 7. `agent_code_powershell` — limite `--agent-max-tokens` (défaut 2048)
+
+- system : le message système commun ci-dessus
+- user :
+
+````text
+Contexte du projet:
+# src/utils.ps1
+
+function Normalize-Name {
+    param([string]$Name)
+    $Name.Trim().ToLowerInvariant()
+}
+
+function Get-UniqueNames {
+    param([string[]]$Names)
+    # TODO: preserve the first occurrence and normalized spelling
+    return $Names
+}
+
+
+Dans le contexte fourni, modifie src/utils.ps1 : implémente Get-UniqueNames pour
+supprimer les doublons en ignorant majuscules et espaces, tout en conservant
+la première forme d'origine et l'ordre. Utilise obligatoirement edit_file avec
+path, old_str et new_str.
+````
+
+Validation : `tool_call_valid` (même définition que `agent_code_python`).
 
 Validations produites par chaque test :
 
