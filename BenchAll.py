@@ -453,11 +453,11 @@ def print_throughput_ranking(results: list[Result]) -> None:
         return (0 if row[1] is not None else 1, -(row[1] or 0.0), row[0])
 
     rows.sort(key=sort_key)
-    lignes: list[tuple[str, str]] = []
+    lignes: list[tuple[str, str, str]] = []
     for rank, (target, tps) in enumerate(rows, start=1):
-        lignes.append((str(rank), f"{tps:.1f}" if tps is not None else "-"))
-    entetes = ("Rang", "Débit cumulé tok/s")
-    largeurs = [4, 18]
+        lignes.append((str(rank), target, f"{tps:.1f}" if tps is not None else "-"))
+    entetes = ("Rang", "Modèle", "Débit cumulé tok/s")
+    largeurs = [4, 18, 18]
     for ligne in (entetes, *lignes):
         for colonne, cellule in enumerate(ligne):
             largeurs[colonne] = max(largeurs[colonne], len(cellule))
