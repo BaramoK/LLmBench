@@ -1,2 +1,2 @@
-targets.json
+targets*.json
 __pycache__/
