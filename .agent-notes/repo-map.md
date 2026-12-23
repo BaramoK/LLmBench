@@ -23,6 +23,8 @@ décodage (tok/s) et la qualité de sortie (code Python valide, appel d'outil
 - `targets.json` — configuration des cibles (base_url, model, token) ; ignoré par git.
 - `targets _examle.json` — exemple de configuration (note : espace dans le nom).
 - `README.md` — description du projet + exemple de `targets.json`.
+- `TESTS.md` — détail des tests : prompts exacts, outil `edit_file`, validations,
+  résumé et classement ; le README renvoie ici pour le contenu des tests.
 - `.agent-notes/repo-map.md` — cette carte.
 
 ## Points d'entrée
