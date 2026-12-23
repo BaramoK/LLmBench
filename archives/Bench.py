@@ -1,7 +1,7 @@
 import time
 from openai import OpenAI
 
-client = OpenAI(base_url="http://192.168.10.100:10100/inference/v1", api_key="x")
+client = OpenAI(base_url="http://localhost:10100/inference/v1", api_key="x")
 
 start = time.perf_counter()
 first = None
