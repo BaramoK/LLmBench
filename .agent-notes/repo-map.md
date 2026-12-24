@@ -2,7 +2,7 @@
 
 > Générée par le skill `repo-cartography`. À lire en premier sur une nouvelle
 > tâche, à mettre à jour (pas à reconstruire) quand le dépôt change.
-> Dernière mise à jour : 2026-12-22
+> Dernière mise à jour : 2026-12-24
 
 ## Objectif
 
@@ -15,11 +15,13 @@ décodage (tok/s) et la qualité de sortie (code Python valide, appel d'outil
 
 - `BenchAll.py` — banc d'essai principal (async, client OpenAI) : cibles, tests,
   dataclass `Result` (dont `finish_reason`), `print_report` (marqueur † de
-  troncature), `print_throughput_ranking` (classement par débit cumulé), CLI
+  troncature), `print_throughput_ranking` (classement par débit moyen pondéré), CLI
   (`--dry-run`, `--runs`, `--max-tokens`,
   `--agent-max-tokens`, `--api-key`, `--output`).
 - `archives/Bench.py`, `archives/BenchCode.py` — anciennes versions (mono-test,
   largeurs figées) ; conservées pour référence, ne pas modifier.
+- `sync_targets.py` — synchronise un fichier de cibles (`targets_*.json`) depuis
+  une base URL : `--url` + `--targets` ; la liste `GET /models` fait foi.
 - `targets.json` — configuration des cibles (base_url, model, token) ; ignoré par git.
 - `targets_Local_API.json`, `targets_Remote_API.json` — variantes de cibles ; se choisissent via `--targets <fichier>` (défaut inchangé : `targets.json`).
 - `targets _examle.json` — exemple de configuration (note : espace dans le nom).

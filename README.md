@@ -13,6 +13,9 @@ cibles distantes OpenAI-compatibles, puis résumé en médianes.
   corrections de rendu.
 - `targets.json` — configuration des cibles (base_url, model, token) ; ignoré par
   git car il contient les clés API.
+- `sync_targets.py` — synchronise un fichier de cibles depuis une base URL :
+  `python3 sync_targets.py --url <base_url> --targets <fichier>` ; la liste des
+  modèles renvoyée par `GET {base_url}/models` fait foi.
 - `.agent-notes/repo-map.md` — carte du dépôt : arborescence, conventions,
   points d'entrée.
 
