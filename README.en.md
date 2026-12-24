@@ -1,5 +1,8 @@
 # LLmBench
 
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+![Stars](https://img.shields.io/github/stars/BaramoK/LLmBench?style=social)
+
 [Français](README.md) | **English**
 
 LLM benchmark oriented toward code agents: measures TTFT, decode throughput and
