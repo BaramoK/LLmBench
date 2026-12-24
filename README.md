@@ -1,5 +1,8 @@
 # LLmBench
 
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+![Stars](https://img.shields.io/github/stars/BaramoK/LLmBench?style=social)
+
 **Français** | [English](README.en.md)
 
 Banc d'essai LLM orienté agent de code : mesure du TTFT, du débit de décodage et
