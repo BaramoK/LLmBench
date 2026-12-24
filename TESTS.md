@@ -1,5 +1,7 @@
 # Description détaillée des tests
 
+**Français** | [English](TESTS.en.md)
+
 Ce document détaille les scénarios, les prompts exacts envoyés, les validations
 et le résumé produit par `BenchAll.py`. Le README renvoie ici pour tout ce qui
 concerne le contenu des tests.

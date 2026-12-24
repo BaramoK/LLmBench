@@ -1,5 +1,7 @@
 # LLmBench
 
+**Français** | [English](README.en.md)
+
 Banc d'essai LLM orienté agent de code : mesure du TTFT, du débit de décodage et
 de la validité des sorties (code Python, appel d'outil `edit_file`) contre des
 cibles distantes OpenAI-compatibles, puis résumé en médianes.
