@@ -435,23 +435,30 @@ def print_report(results: list[Result]) -> None:
         if not good:
             lignes.append((target, test_name, "ERREUR", "-", "-", "-"))
             continue
-        flags = [r.code_valid for r in good if r.code_valid is not None]
-        flags += [r.tool_call_valid for r in good if r.tool_call_valid is not None]
-        flags += [r.git_command_valid for r in good if r.git_command_valid is not None]
-        validation = f"{sum(flags)}/{len(flags)}" if flags else "-"
-        if any(r.finish_reason == "length" for r in good):
+        dimensions = (
+            ("code", [r.code_valid for r in good if r.code_valid is not None]),
+            ("tool_call", [r.tool_call_valid for r in good if r.tool_call_valid is not None]),
+            ("git_command", [r.git_command_valid for r in good if r.git_command_valid is not None]),
+        )
+        truncated = any(r.finish_reason == "length" for r in good)
+        if truncated:
             any_truncated = True
-            validation += " †"
         ttft = median([r.ttft_seconds for r in good])
         tps = median([r.decode_tokens_per_second for r in good])
         tokens = median([r.completion_tokens for r in good])
-        lignes.append((
-            target, test_name,
-            f"{ttft if ttft is not None else 0:.3f}s",
-            f"{tps if tps is not None else 0:.1f}",
-            f"{tokens if tokens is not None else 0:.0f}",
-            validation,
-        ))
+        for nom, flags in dimensions:
+            if not flags:
+                continue
+            validation = f"{sum(flags)}/{len(flags)}"
+            if truncated:
+                validation += " †"
+            lignes.append((
+                target, f"{test_name}:{nom}",
+                f"{ttft if ttft is not None else 0:.3f}s",
+                f"{tps if tps is not None else 0:.1f}",
+                f"{tokens if tokens is not None else 0:.0f}",
+                validation,
+            ))
     for ligne in (entetes, *lignes):             # élargit une colonne si une cellule déborde
         for colonne, cellule in enumerate(ligne):
             largeurs[colonne] = max(largeurs[colonne], len(cellule))
