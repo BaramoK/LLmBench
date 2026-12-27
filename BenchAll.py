@@ -16,6 +16,8 @@ import asyncio
 import json
 import re
 import statistics
+import subprocess
+import tempfile
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -169,6 +171,7 @@ class Result:
     finish_reason: str | None = None
     code_valid: bool | None = None
     tool_call_valid: bool | None = None
+    git_command_valid: bool | None = None
     error: str | None = None
 
 
@@ -297,10 +300,13 @@ async def run_stream(
                 parsed_calls.append((tool_names.get(index), json.loads(arguments)))
             except json.JSONDecodeError:
                 continue
-        result.tool_call_valid = any(
-            name == "run_git" and isinstance(args, dict)
-            and "command" in args
-            for name, args in parsed_calls
+        valid_calls = [
+            (name, args) for name, args in parsed_calls
+            if name == "run_git" and isinstance(args, dict) and "command" in args
+        ]
+        result.tool_call_valid = bool(valid_calls)
+        result.git_command_valid = any(
+            _verify_git_command(args.get("command")) for _, args in valid_calls
         )
     elif test_name.startswith("agent_code"):
         parsed_calls = []
@@ -431,6 +437,7 @@ def print_report(results: list[Result]) -> None:
             continue
         flags = [r.code_valid for r in good if r.code_valid is not None]
         flags += [r.tool_call_valid for r in good if r.tool_call_valid is not None]
+        flags += [r.git_command_valid for r in good if r.git_command_valid is not None]
         validation = f"{sum(flags)}/{len(flags)}" if flags else "-"
         if any(r.finish_reason == "length" for r in good):
             any_truncated = True
@@ -460,6 +467,43 @@ def print_report(results: list[Result]) -> None:
         print(formater(ligne))
     if any_truncated:
         print("† = au moins un run du groupe tronqué (finish_reason: length).")
+
+
+GIT_EXPECTED_MESSAGE = "feat: ajouter la fonction"
+
+
+def _verify_git_command(command: str) -> bool:
+    """Execute la commande git produite dans un depot jetable, puis verifie
+    le resultat avec des commandes de lecture seules (git log, git status).
+    """
+    if not isinstance(command, str) or not command.strip():
+        return False
+    try:
+        with tempfile.TemporaryDirectory() as root:
+            def git(*args: str) -> str:
+                out = subprocess.run(["git", *args], cwd=root,
+                                    capture_output=True, text=True, timeout=30)
+                return out.stdout.strip()
+            subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "bench@local"],
+                           cwd=root, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "bench"],
+                           cwd=root, capture_output=True)
+            (Path(root) / "src").mkdir()
+            target = Path(root) / "src" / "utils.py"
+            target.write_text("def helper():\n    pass\n", encoding="utf-8")
+            subprocess.run(["git", "add", "-A"], cwd=root, capture_output=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"],
+                           cwd=root, capture_output=True)
+            target.write_text("def helper():\n    pass\n\ndef new_function():\n    pass\n",
+                             encoding="utf-8")
+            subprocess.run(["sh", "-c", command], cwd=root,
+                           capture_output=True, timeout=30)
+            message = git("log", "-1", "--format=%s")
+            status = git("status", "--porcelain")
+    except Exception:
+        return False
+    return message == GIT_EXPECTED_MESSAGE and status == ""
 
 
 def _failed_agent_code(result: Result) -> bool:

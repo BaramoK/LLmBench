@@ -70,7 +70,7 @@ envoyés, outil `edit_file`, validations et résumé) : voir [TESTS.md](TESTS.md
 | `agent_code_rust` | idem, fichier Rust | validité du tool call |
 | `agent_code_linux` | idem, script bash | validité du tool call |
 | `agent_code_powershell` | idem, script PowerShell | validité du tool call |
-| `agent_git` | opération git via l'outil `run_git` | validité du tool call |
+| `agent_git` | opération git via l'outil `run_git` | validité du tool call + commande git effective |
 
 Tous les tests tournent en streaming avec `temperature=0` ; une cible en erreur
 n'arrête pas les autres.

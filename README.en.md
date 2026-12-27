@@ -67,7 +67,7 @@ sent, `edit_file` tool, validations and summary): see [TESTS.en.md](TESTS.en.md)
 | `agent_code_rust` | same, Rust file | tool call validity |
 | `agent_code_linux` | same, bash script | tool call validity |
 | `agent_code_powershell` | same, PowerShell script | tool call validity |
-| `agent_git` | git operation via the `run_git` tool | tool call validity |
+| `agent_git` | git operation via the `run_git` tool | tool call validity + effective git command |
 
 All tests run with streaming and `temperature=0`; a target in error does not
 stop the others.
