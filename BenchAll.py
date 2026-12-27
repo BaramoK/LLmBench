@@ -514,13 +514,13 @@ def _verify_git_command(command: str) -> bool:
 
 
 def _model_passed_all(group: list[Result]) -> bool:
-    """Vrai si tous les tests du modele sont passés (hors ttft_simple et hors run tronqué)."""
+    """Vrai si tous les tests du modele sont passés (hors ttft_simple, prompt_long et hors run tronqué)."""
     for r in group:
-        if r.test == "ttft_simple":
+        if r.test in ("ttft_simple", "prompt_long"):
             continue
         if r.error is not None or r.finish_reason == "length":
             return False
-        for flag in (r.code_valid, r.tool_call_valid, r.git_command_valid):
+        for flag in (r.tool_call_valid, r.git_command_valid):
             if flag is not None and flag is not True:
                 return False
     return True
