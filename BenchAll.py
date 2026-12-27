@@ -125,6 +125,34 @@ EDIT_FILE_TOOL = [{
     },
 }]
 
+GIT_TOOL = [{
+    "type": "function",
+    "function": {
+        "name": "run_git",
+        "description": "Exécute une commande git dans un dépôt.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "command": {"type": "string"},
+                "cwd": {"type": "string"},
+            },
+            "required": ["command"],
+        },
+    },
+}]
+
+GIT_CONTEXT = """# dépôt git existant
+
+État courant:
+- une modification non commitée dans src/utils.py (ajout d'une fonction)
+- rien d'autre en attente
+"""
+GIT_TASK = (
+    "Dans le contexte fourni, committe la modification de src/utils.py avec un "
+    "message conventionnel 'feat: ajouter la fonction'. Utilise obligatoirement "
+    "l'outil run_git avec une commande git valide."
+)
+
 @dataclass
 class Result:
     target: str
@@ -262,6 +290,18 @@ async def run_stream(
 
     if test_name == "prompt_long":
         result.code_valid = _contains_valid_python("".join(text_parts))
+    elif test_name == "agent_git":
+        parsed_calls = []
+        for index, arguments in tool_parts.items():
+            try:
+                parsed_calls.append((tool_names.get(index), json.loads(arguments)))
+            except json.JSONDecodeError:
+                continue
+        result.tool_call_valid = any(
+            name == "run_git" and isinstance(args, dict)
+            and "command" in args
+            for name, args in parsed_calls
+        )
     elif test_name.startswith("agent_code"):
         parsed_calls = []
         for index, arguments in tool_parts.items():
@@ -343,6 +383,10 @@ async def benchmark_target(
                 {"role": "system", "content": SYSTEM},
                 {"role": "user", "content": "Contexte du projet:" + chr(10) + CODE_CONTEXT_PS + chr(10) * 2 + CODE_TASK_PS},
             ], agent_max_tokens, EDIT_FILE_TOOL),
+            ("agent_git", [
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": "Contexte du projet:" + chr(10) + GIT_CONTEXT + chr(10) * 2 + GIT_TASK},
+            ], agent_max_tokens, GIT_TOOL),
         ]
         for test_name, messages, output_limit, tools in tests:
             for run_number in range(1, runs + 1):

@@ -180,6 +180,47 @@ path, old_str et new_str.
 
 Validation: `tool_call_valid` (same definition as `agent_code_python`).
 
+### 8. `agent_git` — limit `--agent-max-tokens` (default 2048), with the `run_git` tool provided
+
+- system : the common system message above
+- user :
+
+````text
+Contexte du projet:
+# dépôt git existant
+
+État courant:
+- une modification non commitée dans src/utils.py (ajout d'une fonction)
+- rien d'autre en attente
+
+Dans le contexte fourni, committe la modification de src/utils.py avec un
+message conventionnel 'feat: ajouter la fonction'. Utilise obligatoirement
+l'outil run_git avec une commande git valide.
+````
+
+Tool declared for `agent_git`:
+
+```json
+{
+  "type": "function",
+  "function": {
+    "name": "run_git",
+    "description": "Exécute une commande git dans un dépôt.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "command": {"type": "string"},
+        "cwd": {"type": "string"}
+      },
+      "required": ["command"]
+    }
+  }
+}
+```
+
+Validation: `tool_call_valid` = at least one `run_git` call whose JSON
+arguments contain `command`.
+
 Validations produced by each test:
 
 - `prompt_long`: `code_valid` = every block delimited by ``` is parsed via
@@ -188,6 +229,8 @@ Validations produced by each test:
 - `agent_code_python`, `agent_code_rust`, `agent_code_linux`,
   `agent_code_powershell`: `tool_call_valid` = at least one `edit_file` call
   whose JSON arguments contain `path`, `old_str` and `new_str`.
+- `agent_git`: `tool_call_valid` = at least one `run_git` call whose JSON
+  arguments contain `command`.
 - `finish_reason` is captured for every run: a run ending on `length` is
   truncated and marked `†` in the summary (see below).
 - `token_count_source` indicates whether the tokens come from the server

@@ -42,7 +42,7 @@ décodage (tok/s) et la qualité de sortie (code Python valide, appel d'outil
   hints partout, f-strings pour la mise en forme ; aucun linter/formateur configuré.
 - Nommage : les tests sont nommés d'après leur scénario (`ttft_simple`,
   `prompt_long`, `agent_code_python`, `agent_code_rust`, `agent_code_linux`,
-  `agent_code_powershell`).
+  `agent_code_powershell`, `agent_git`).
 - Commits / branches : messages conventionnels (`fix(...)`, `chore(...)`,
   `docs(...)`) ; une branche par correctif.
 
