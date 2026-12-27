@@ -513,66 +513,77 @@ def _verify_git_command(command: str) -> bool:
     return message == GIT_EXPECTED_MESSAGE and status == ""
 
 
-def _failed_agent_code(result: Result) -> bool:
-    return result.error is not None or result.tool_call_valid is not True
+def _model_passed_all(group: list[Result]) -> bool:
+    """Vrai si tous les tests du modele sont passés (hors ttft_simple et hors run tronqué)."""
+    for r in group:
+        if r.test == "ttft_simple":
+            continue
+        if r.error is not None or r.finish_reason == "length":
+            return False
+        for flag in (r.code_valid, r.tool_call_valid, r.git_command_valid):
+            if flag is not None and flag is not True:
+                return False
+    return True
 
 
-def compute_throughput_ranking(results: list[Result]) -> list[dict[str, object]]:
+def compute_throughput_ranking(results: list[Result]) -> dict[str, list[dict[str, object]]]:
     """Classe les modèles par débit moyen pondéré (Σ tokens / Σ secondes), hors ttft_simple.
 
-    Un modèle ayant raté au moins une validation agent_code est exclu.
+    Deux groupes : ceux qui ont passé tous les tests, puis les autres.
     """
     grouped: dict[str, list[Result]] = {}
     for result in results:
         grouped.setdefault(result.target, []).append(result)
 
-    kept: dict[str, list[Result]] = {}
-    for target, group in grouped.items():
-        agent_results = [r for r in group if r.test.startswith("agent_code")]
-        if any(_failed_agent_code(r) for r in agent_results):
-            continue
-        kept[target] = group
+    ok = {t: g for t, g in grouped.items() if _model_passed_all(g)}
+    reste = {t: g for t, g in grouped.items() if not _model_passed_all(g)}
 
-    rows: list[tuple[str, float | None]] = []
-    for target, group in kept.items():
-        usable = [
-            r for r in group
-            if r.test != "ttft_simple" and r.error is None
-            and r.completion_tokens is not None and r.generation_seconds is not None
+    def classe(cibles: dict[str, list[Result]]) -> list[dict[str, object]]:
+        rows: list[tuple[str, float | None]] = []
+        for target, group in cibles.items():
+            usable = [
+                r for r in group
+                if r.test != "ttft_simple" and r.error is None
+                and r.completion_tokens is not None and r.generation_seconds is not None
+            ]
+            total_tokens = sum(r.completion_tokens for r in usable)
+            total_seconds = sum(r.generation_seconds for r in usable)
+            rows.append((target, total_tokens / total_seconds if total_seconds > 0 else None))
+
+        def sort_key(row: tuple[str, float | None]) -> tuple[int, float, str]:
+            return (0 if row[1] is not None else 1, -(row[1] or 0.0), row[0])
+
+        rows.sort(key=sort_key)
+        return [
+            {"rang": rank, "model": target, "debit": tps}
+            for rank, (target, tps) in enumerate(rows, start=1)
         ]
-        total_tokens = sum(r.completion_tokens for r in usable)
-        total_seconds = sum(r.generation_seconds for r in usable)
-        rows.append((target, total_tokens / total_seconds if total_seconds > 0 else None))
 
-    def sort_key(row: tuple[str, float | None]) -> tuple[int, float, str]:
-        return (0 if row[1] is not None else 1, -(row[1] or 0.0), row[0])
-
-    rows.sort(key=sort_key)
-    return [
-        {"rang": rank, "model": target, "debit": tps}
-        for rank, (target, tps) in enumerate(rows, start=1)
-    ]
-
+    return {"ok": classe(ok), "exclu": classe(reste)}
 
 def print_throughput_ranking(results: list[Result]) -> None:
     ranking = compute_throughput_ranking(results)
-    lignes: list[tuple[str, str, str]] = [
-        (str(entry["rang"]), str(entry["model"]), f"{entry['debit']:.1f}" if entry["debit"] is not None else "-")
-        for entry in ranking
-    ]
     entetes = ("Rang", "Modèle", "Débit moyen pondéré en tok/s")
     largeurs = [4, 18, 18]
-    for ligne in (entetes, *lignes):
-        for colonne, cellule in enumerate(ligne):
-            largeurs[colonne] = max(largeurs[colonne], len(cellule))
 
     def formater(cellules: tuple[str, ...]) -> str:
         return " ".join(f"{c:<{l}}" for c, l in zip(cellules, largeurs))
 
-    print(chr(10) + "=== Classement par débit moyen pondéré (hors ttft_simple) ===")
-    print(formater(entetes))
-    for ligne in lignes:
-        print(formater(ligne))
+    def afficher(titre: str, entrees: list[dict[str, object]]) -> None:
+        lignes: list[tuple[str, str, str]] = [
+            (str(e["rang"]), str(e["model"]), f"{e['debit']:.1f}" if e['debit'] is not None else "-")
+            for e in entrees
+        ]
+        for ligne in (entetes, *lignes):
+            for colonne, cellule in enumerate(ligne):
+                largeurs[colonne] = max(largeurs[colonne], len(cellule))
+        print(chr(10) + f"=== {titre} ===")
+        print(formater(entetes))
+        for ligne in lignes:
+            print(formater(ligne))
+
+    afficher("Groupe 1 — modèles ayant passé tous les tests (hors ttft_simple, hors run tronqué)", ranking["ok"])
+    afficher("Groupe 2 — modèles ayant raté au moins un test", ranking["exclu"])
 
 
 def parse_args() -> argparse.Namespace:
