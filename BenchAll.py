@@ -171,7 +171,6 @@ class Result:
     finish_reason: str | None = None
     code_valid: bool | None = None
     tool_call_valid: bool | None = None
-    git_command_valid: bool | None = None
     edit_applied_valid: bool | None = None
     error: str | None = None
 
@@ -306,7 +305,7 @@ async def run_stream(
             if name == "run_git" and isinstance(args, dict) and "command" in args
         ]
         result.tool_call_valid = bool(valid_calls)
-        result.git_command_valid = any(
+        result.edit_applied_valid = any(
             _verify_git_command(args.get("command")) for _, args in valid_calls
         )
     elif test_name.startswith("agent_code"):
@@ -443,7 +442,6 @@ def print_report(results: list[Result]) -> None:
         dimensions = (
             ("code", [r.code_valid for r in good if r.code_valid is not None]),
             ("tool_call", [r.tool_call_valid for r in good if r.tool_call_valid is not None]),
-            ("git_command", [r.git_command_valid for r in good if r.git_command_valid is not None]),
             ("edit_applied", [r.edit_applied_valid for r in good if r.edit_applied_valid is not None]),
         )
         truncated = any(r.finish_reason == "length" for r in good)
@@ -545,7 +543,7 @@ def _model_passed_all(group: list[Result]) -> bool:
             continue
         if r.error is not None or r.finish_reason == "length":
             return False
-        for flag in (r.tool_call_valid, r.git_command_valid, r.edit_applied_valid):
+        for flag in (r.tool_call_valid, r.edit_applied_valid):
             if flag is not None and flag is not True:
                 return False
     return True
@@ -630,7 +628,6 @@ def _validation_entries(results: list[Result]) -> list[dict[str, object]]:
         for name, value in (
             ("code_valid", r.code_valid),
             ("tool_call_valid", r.tool_call_valid),
-            ("git_command_valid", r.git_command_valid),
             ("edit_applied_valid", r.edit_applied_valid),
         ):
             if value is not None:

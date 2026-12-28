@@ -231,11 +231,10 @@ Validations produced by each test:
   whose JSON arguments contain `path`, `old_str` and `new_str`.
 - `agent_code_python`, `agent_code_rust`, `agent_code_linux`,
   `agent_code_powershell`: `edit_applied_valid` = the produced edit, applied to
-  the original context of the test, makes the `TODO` disappear. Measures real
-  capability, not mere format compliance.
+  the original context of the test, makes the `TODO` disappear.
 - `agent_git`: `tool_call_valid` = at least one `run_git` call whose JSON
   arguments contain `command`.
-- `agent_git`: `git_command_valid` = the produced command, executed in a
+- `agent_git`: `edit_applied_valid` = the produced command, executed in a
   throwaway repo, yields a commit and a clean work tree (checked with read-only
   `git status`). Measures real capability, not mere format compliance.
 - `finish_reason` is captured for every run: a run ending on `length` is
