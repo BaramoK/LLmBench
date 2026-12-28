@@ -248,6 +248,11 @@ Validations produites par chaque test :
 - `token_count_source` indique si les tokens viennent du `usage` du serveur
   (`"usage serveur"`) ou d'un comptage de chunks de sortie
   (`"approximation: chunks de sortie"`).
+- `--output` ajoute une section `validations` : une entrée plate par validation
+  produite par chaque run (`{target, model, test, run, validation, resultat}`),
+  où `resultat` est `true`/`false`/`null`, ou le message d'erreur si le run a
+  échoué. Cela permet de retrouver le détail de chaque validation (test +
+  résultat) sans recalculer le ratio du résumé.
 
 ### Résumé
 

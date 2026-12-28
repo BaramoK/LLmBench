@@ -239,6 +239,11 @@ Validations produced by each test:
 - `token_count_source` indicates whether the tokens come from the server
   `usage` (`"usage serveur"`) or from a count of output chunks
   (`"approximation: chunks de sortie"`).
+- `--output` adds a `validations` section: one flat entry per validation
+  produced by each run (`{target, model, test, run, validation, resultat}`),
+  where `resultat` is `true`/`false`/`null`, or the error message if the run
+  failed. This lets you recover the per-validation detail (test + result)
+  without recomputing the summary ratio.
 
 ### Summary
 

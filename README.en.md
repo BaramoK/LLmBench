@@ -98,7 +98,7 @@ Options:
 | `--max-tokens` | `1024` | Output limit for the long prompt |
 | `--agent-max-tokens` | `2048` | Output limit for the `agent_code_*` tests |
 | `--api-key` | per-target key | Overrides the key for all targets |
-| `--output` | — | Writes the detailed results as JSON |
+| `--output` | — | Writes the detailed results as JSON: `results` (dataclass `Result` per run), `validations` (one entry per validation: test, validation, result) and `classement` |
 | `--dry-run` | — | Validates and prints the targets, without contacting the models |
 
 Output: one line per run during execution, then the median summary;

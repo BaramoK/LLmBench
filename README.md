@@ -101,7 +101,7 @@ Options :
 | `--max-tokens` | `1024` | Limite de sortie du prompt long |
 | `--agent-max-tokens` | `2048` | Limite de sortie des tests `agent_code_*` |
 | `--api-key` | clé de chaque cible | Remplace la clé pour toutes les cibles |
-| `--output` | — | Écrit les résultats détaillés au format JSON |
+| `--output` | — | Écrit les résultats détaillés au format JSON : `results` (dataclass `Result` par run), `validations` (une entrée par validation : test, validation, resultat) et `classement` |
 | `--dry-run` | — | Valide et affiche les cibles, sans contacter les modèles |
 
 Sortie : une ligne par run pendant l'exécution, puis le résumé en médianes ;

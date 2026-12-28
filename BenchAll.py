@@ -595,6 +595,28 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _validation_entries(results: list[Result]) -> list[dict[str, object]]:
+    """Une entrée par validation produite par chaque run : (test, validation, resultat)."""
+    entries: list[dict[str, object]] = []
+    for r in results:
+        for name, value in (
+            ("code_valid", r.code_valid),
+            ("tool_call_valid", r.tool_call_valid),
+            ("git_command_valid", r.git_command_valid),
+        ):
+            if value is not None:
+                entries.append({
+                    "target": r.target, "model": r.model, "test": r.test,
+                    "run": r.run, "validation": name, "resultat": value,
+                })
+        if r.error:
+            entries.append({
+                "target": r.target, "model": r.model, "test": r.test,
+                "run": r.run, "validation": "error", "resultat": r.error,
+            })
+    return entries
+
+
 async def async_main(args: argparse.Namespace) -> int:
     if args.runs < 1 or args.max_tokens < 1 or args.agent_max_tokens < 1:
         print("Erreur: --runs, --max-tokens et --agent-max-tokens doivent être supérieurs à zéro.")
@@ -628,6 +650,7 @@ async def async_main(args: argparse.Namespace) -> int:
                 json.dumps(
                     {
                         "results": [asdict(result) for result in all_results],
+                        "validations": _validation_entries(all_results),
                         "classement": compute_throughput_ranking(all_results),
                     },
                     ensure_ascii=False,
