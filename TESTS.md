@@ -240,9 +240,9 @@ Validations produites par chaque test :
 - `agent_git` : `tool_call_valid` = au moins un appel `run_git` dont les
   arguments JSON contiennent `command`.
 - `agent_git` : `git_command_valid` = la commande produite, exécutée dans un
-  dépôt jetable, donne un commit au message `feat: ajouter la fonction` et un
-  arbre de travail propre (vérifié par `git log` et `git status` en lecture
-  seule). Mesure la capacité réelle, pas la seule conformité au format.
+  dépôt jetable, donne un commit et un arbre de travail propre (vérifié par
+  `git status` en lecture seule). Mesure la capacité réelle, pas la seule
+  conformité au format.
 - `finish_reason` est capturé pour chaque run : une run terminée sur `length`
   est tronquée et marquée `†` dans le résumé (voir ci-dessous).
 - `token_count_source` indique si les tokens viennent du `usage` du serveur

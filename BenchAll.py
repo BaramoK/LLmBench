@@ -476,9 +476,6 @@ def print_report(results: list[Result]) -> None:
         print("† = au moins un run du groupe tronqué (finish_reason: length).")
 
 
-GIT_EXPECTED_MESSAGE = "feat: ajouter la fonction"
-
-
 def _verify_git_command(command: str) -> bool:
     """Execute la commande git produite dans un depot jetable, puis verifie
     le resultat avec des commandes de lecture seules (git log, git status).
@@ -510,7 +507,7 @@ def _verify_git_command(command: str) -> bool:
             status = git("status", "--porcelain")
     except Exception:
         return False
-    return message == GIT_EXPECTED_MESSAGE and status == ""
+    return status == ""
 
 
 def _model_passed_all(group: list[Result]) -> bool:

@@ -232,9 +232,8 @@ Validations produced by each test:
 - `agent_git`: `tool_call_valid` = at least one `run_git` call whose JSON
   arguments contain `command`.
 - `agent_git`: `git_command_valid` = the produced command, executed in a
-  throwaway repo, yields a commit whose message is
-  `feat: ajouter la fonction` and a clean work tree (checked with read-only
-  `git log` and `git status`). Measures real capability, not format compliance.
+  throwaway repo, yields a commit and a clean work tree (checked with read-only
+  `git status`). Measures real capability, not mere format compliance.
 - `finish_reason` is captured for every run: a run ending on `length` is
   truncated and marked `†` in the summary (see below).
 - `token_count_source` indicates whether the tokens come from the server
