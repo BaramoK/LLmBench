@@ -222,6 +222,7 @@ async def run_stream(
     max_tokens: int,
     run_number: int,
     tools: list[dict[str, Any]] | None = None,
+    log_invalid: bool = False,
 ) -> Result:
     result = Result(target=target["name"], model=target["model"], test=test_name, run=run_number)
     start = time.perf_counter()
@@ -274,6 +275,12 @@ async def run_stream(
         end = time.perf_counter()
     except Exception as exc:  # Une cible en erreur ne doit pas arrêter les autres.
         result.error = f"{type(exc).__name__}: {str(exc)[:300]}"
+        if log_invalid:
+            result._raw_response = {
+                "text": "".join(text_parts),
+                "tool_calls": [{"name": tool_names.get(i), "arguments": a} for i, a in tool_parts.items()],
+                "finish_reason": result.finish_reason,
+            }
         return result
 
     if first_output is None or end is None:
@@ -324,6 +331,12 @@ async def run_stream(
         result.edit_applied_valid = any(
             _verify_edit_file(test_name, args) for _, args in valid_calls
         )
+    if log_invalid:
+        result._raw_response = {
+            "text": "".join(text_parts),
+            "tool_calls": [{"name": tool_names.get(i), "arguments": a} for i, a in tool_parts.items()],
+            "finish_reason": result.finish_reason,
+        }
     return result
 
 
@@ -352,6 +365,7 @@ async def benchmark_target(
     max_tokens: int,
     agent_max_tokens: int,
     api_key_override: str | None,
+    log_invalid: bool = False,
 ) -> list[Result]:
     try:
         from openai import AsyncOpenAI
@@ -401,7 +415,7 @@ async def benchmark_target(
         for test_name, messages, output_limit, tools in tests:
             for run_number in range(1, runs + 1):
                 result = await run_stream(
-                    client, target, test_name, messages, output_limit, run_number, tools
+                    client, target, test_name, messages, output_limit, run_number, tools, log_invalid
                 )
                 results.append(result)
                 if result.error:
@@ -618,6 +632,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--api-key", help="Remplace la clé configurée pour toutes les cibles (défaut: x).")
     parser.add_argument("--output", type=Path, help="Écrit les résultats détaillés au format JSON.")
     parser.add_argument("--dry-run", action="store_true", help="Valide et affiche les cibles sans contacter les modèles.")
+    parser.add_argument("--log-invalid", action="store_true", help="Logge les réponses complètes des runs où une validation échoue dans invalid_responses.json.")
     return parser.parse_args()
 
 
@@ -662,7 +677,7 @@ async def async_main(args: argparse.Namespace) -> int:
         try:
             all_results.extend(
                 await benchmark_target(
-                    target, args.runs, args.max_tokens, args.agent_max_tokens, args.api_key
+                    target, args.runs, args.max_tokens, args.agent_max_tokens, args.api_key, args.log_invalid
                 )
             )
         except RuntimeError as exc:
@@ -670,6 +685,30 @@ async def async_main(args: argparse.Namespace) -> int:
             return 2
     print_report(all_results)
     print_throughput_ranking(all_results)
+    if args.log_invalid:
+        invalid_entries = []
+        for r in all_results:
+            failed = (
+                r.code_valid is False or r.tool_call_valid is False
+                or r.edit_applied_valid is False or r.error is not None
+            )
+            if failed and hasattr(r, "_raw_response"):
+                invalid_entries.append({
+                    "target": r.target, "model": r.model, "test": r.test,
+                    "run": r.run, "error": r.error,
+                    "code_valid": r.code_valid, "tool_call_valid": r.tool_call_valid,
+                    "edit_applied_valid": r.edit_applied_valid,
+                    "raw_response": r._raw_response,
+                })
+        if invalid_entries:
+            try:
+                Path("invalid_responses.json").write_text(
+                    json.dumps(invalid_entries, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                print(f"\nRéponses invalides loggées dans invalid_responses.json ({len(invalid_entries)} entrée(s))")
+            except OSError as exc:
+                print(f"Erreur d'écriture de invalid_responses.json: {exc}")
     if args.output:
         try:
             args.output.write_text(
