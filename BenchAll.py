@@ -285,6 +285,12 @@ async def run_stream(
 
     if first_output is None or end is None:
         result.error = "Aucun contenu, raisonnement ou appel d'outil reçu."
+        if log_invalid:
+            result._raw_response = {
+                "text": "".join(text_parts),
+                "tool_calls": [{"name": tool_names.get(i), "arguments": a} for i, a in tool_parts.items()],
+                "finish_reason": result.finish_reason,
+            }
         return result
     result.ttft_seconds = first_output - start
     result.generation_seconds = max(0.0, end - first_output)
@@ -298,39 +304,64 @@ async def run_stream(
     if result.completion_tokens is not None and result.generation_seconds > 0:
         result.decode_tokens_per_second = result.completion_tokens / result.generation_seconds
 
+    if log_invalid:
+        result._invalid_details = {}
     if test_name == "prompt_long":
-        result.code_valid = _contains_valid_python("".join(text_parts))
+        details = [] if log_invalid else None
+        result.code_valid = _contains_valid_python("".join(text_parts), details)
+        if details is not None and result.code_valid is False:
+            result._invalid_details["code"] = details or ["raison inconnue"]
     elif test_name == "agent_git":
         parsed_calls = []
+        json_errors = []
         for index, arguments in tool_parts.items():
             try:
                 parsed_calls.append((tool_names.get(index), json.loads(arguments)))
-            except json.JSONDecodeError:
-                continue
+            except json.JSONDecodeError as exc:
+                json_errors.append(f"arguments non JSON ({tool_names.get(index)}): {exc.msg}")
         valid_calls = [
             (name, args) for name, args in parsed_calls
             if name == "run_git" and isinstance(args, dict) and "command" in args
         ]
         result.tool_call_valid = bool(valid_calls)
-        result.edit_applied_valid = any(
-            _verify_git_command(args.get("command")) for _, args in valid_calls
-        )
+        if not valid_calls and log_invalid:
+            result._invalid_details["tool_call"] = _tool_call_failure_reasons(
+                tool_parts, tool_names, json_errors, "run_git", "command")
+        details = [] if log_invalid else None
+        ok = False
+        for _, args in valid_calls:
+            if _verify_git_command(args.get("command"), details):
+                ok = True
+                break
+        result.edit_applied_valid = ok
+        if details is not None and not ok:
+            result._invalid_details["edit_applied"] = details or ["aucune commande git n'a produit un depot propre"]
     elif test_name.startswith("agent_code"):
         parsed_calls = []
+        json_errors = []
         for index, arguments in tool_parts.items():
             try:
                 parsed_calls.append((tool_names.get(index), json.loads(arguments)))
-            except json.JSONDecodeError:
-                continue
+            except json.JSONDecodeError as exc:
+                json_errors.append(f"arguments non JSON ({tool_names.get(index)}): {exc.msg}")
         valid_calls = [
             (name, args) for name, args in parsed_calls
             if name == "edit_file" and isinstance(args, dict)
             and all(key in args for key in ("path", "old_str", "new_str"))
         ]
         result.tool_call_valid = bool(valid_calls)
-        result.edit_applied_valid = any(
-            _verify_edit_file(test_name, args) for _, args in valid_calls
-        )
+        if not valid_calls and log_invalid:
+            result._invalid_details["tool_call"] = _tool_call_failure_reasons(
+                tool_parts, tool_names, json_errors, "edit_file", "path/old_str/new_str")
+        details = [] if log_invalid else None
+        ok = False
+        for _, args in valid_calls:
+            if _verify_edit_file(test_name, args, details):
+                ok = True
+                break
+        result.edit_applied_valid = ok
+        if details is not None and not ok:
+            result._invalid_details["edit_applied"] = details or ["aucune edition n'a resolu le TODO"]
     if log_invalid:
         result._raw_response = {
             "text": "".join(text_parts),
@@ -340,7 +371,30 @@ async def run_stream(
     return result
 
 
-def _contains_valid_python(text: str) -> bool:
+def _fail(details: list[str] | None, msg: str) -> None:
+    """Ajoute une raison d'echec au collecteur optionnel."""
+    if details is not None:
+        details.append(msg)
+
+
+def _tool_call_failure_reasons(
+    tool_parts: dict[int, str], tool_names: dict[int, str],
+    json_errors: list[str], expected_name: str, expected_key: str,
+) -> list[str]:
+    """Explique pourquoi tool_call_valid a echoue."""
+    reasons = list(json_errors)
+    if not tool_parts:
+        reasons.append("aucun appel d'outil recu")
+    elif expected_name not in {tool_names.get(i) for i in tool_parts}:
+        reasons.append(
+            f"outil '{expected_name}' absent des appels recus: "
+            f"{sorted(tool_names.get(i) for i in tool_parts)}")
+    else:
+        reasons.append(f"appels '{expected_name}' invalides (cle '{expected_key}' absente)")
+    return reasons or ["raison inconnue"]
+
+
+def _contains_valid_python(text: str, details: list[str] | None = None) -> bool:
     blocks = []
     fenced_sections = text.split("```")[1::2]
     for section in fenced_sections:
@@ -349,12 +403,14 @@ def _contains_valid_python(text: str) -> bool:
             lines = lines[1:]
         blocks.append(chr(10).join(lines).strip())
     if not blocks:
+        _fail(details, "aucun bloc de code delimite par ``` trouve")
         return False
-    try:
-        for block in blocks:
+    for i, block in enumerate(blocks, 1):
+        try:
             ast.parse(block)
-    except SyntaxError:
-        return False
+        except SyntaxError as exc:
+            _fail(details, f"SyntaxError bloc {i}: {exc.msg} (ligne {exc.lineno})")
+            return False
     return True
 
 
@@ -494,11 +550,12 @@ def print_report(results: list[Result]) -> None:
         print("† = au moins un run du groupe tronqué (finish_reason: length).")
 
 
-def _verify_git_command(command: str) -> bool:
+def _verify_git_command(command: str, details: list[str] | None = None) -> bool:
     """Execute la commande git produite dans un depot jetable, puis verifie
     le resultat avec des commandes de lecture seules (git log, git status).
     """
     if not isinstance(command, str) or not command.strip():
+        _fail(details, "commande git vide ou absente")
         return False
     try:
         with tempfile.TemporaryDirectory() as root:
@@ -523,12 +580,16 @@ def _verify_git_command(command: str) -> bool:
                            capture_output=True, timeout=30)
             message = git("log", "-1", "--format=%s")
             status = git("status", "--porcelain")
-    except Exception:
+    except Exception as exc:
+        _fail(details, f"exception pendant l'execution: {type(exc).__name__}: {exc}")
         return False
-    return status == ""
+    if status != "":
+        _fail(details, f"git status non vide apres la commande: {status!r}")
+        return False
+    return True
 
 
-def _verify_edit_file(test_name: str, args: dict) -> bool:
+def _verify_edit_file(test_name: str, args: dict, details: list[str] | None = None) -> bool:
     """Applique l'edition produite sur le contexte original du test, puis verifie
     que le TODO est resolu. Mesure la capacite reelle, pas la seule conformite
     au format de l'appel d'outil.
@@ -540,14 +601,26 @@ def _verify_edit_file(test_name: str, args: dict) -> bool:
         "agent_code_powershell": CODE_CONTEXT_PS,
     }.get(test_name)
     path, old_str, new_str = args.get("path"), args.get("old_str"), args.get("new_str")
-    if original is None or not isinstance(old_str, str) or not isinstance(new_str, str):
+    if original is None:
+        _fail(details, "test inconnu: pas de contexte original")
+        return False
+    if not isinstance(old_str, str) or not isinstance(new_str, str):
+        _fail(details, "old_str/new_str absents ou non-string")
         return False
     if not isinstance(path, str) or not path.strip():
+        _fail(details, "path absent ou vide")
         return False
-    if old_str not in original or original.count(old_str) != 1:
+    if old_str not in original:
+        _fail(details, "old_str introuvable dans le contexte original")
+        return False
+    if original.count(old_str) != 1:
+        _fail(details, f"old_str apparait {original.count(old_str)} fois (attendu: 1)")
         return False
     edited = original.replace(old_str, new_str)
-    return "TODO" not in edited
+    if "TODO" in edited:
+        _fail(details, "TODO encore present apres application de l'edition")
+        return False
+    return True
 
 
 def _model_passed_all(group: list[Result]) -> bool:
@@ -692,13 +765,20 @@ async def async_main(args: argparse.Namespace) -> int:
                 r.code_valid is False or r.tool_call_valid is False
                 or r.edit_applied_valid is False or r.error is not None
             )
-            if failed and hasattr(r, "_raw_response"):
+            if failed:
                 invalid_entries.append({
                     "target": r.target, "model": r.model, "test": r.test,
                     "run": r.run, "error": r.error,
                     "code_valid": r.code_valid, "tool_call_valid": r.tool_call_valid,
                     "edit_applied_valid": r.edit_applied_valid,
-                    "raw_response": r._raw_response,
+                    "finish_reason": r.finish_reason,
+                    "truncated": r.finish_reason == "length",
+                    "ttft_seconds": r.ttft_seconds,
+                    "generation_seconds": r.generation_seconds,
+                    "prompt_tokens": r.prompt_tokens,
+                    "completion_tokens": r.completion_tokens,
+                    "validation_details": getattr(r, "_invalid_details", None),
+                    "raw_response": getattr(r, "_raw_response", None),
                 })
         if invalid_entries:
             try:
