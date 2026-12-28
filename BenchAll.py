@@ -172,6 +172,7 @@ class Result:
     code_valid: bool | None = None
     tool_call_valid: bool | None = None
     git_command_valid: bool | None = None
+    edit_applied_valid: bool | None = None
     error: str | None = None
 
 
@@ -315,10 +316,14 @@ async def run_stream(
                 parsed_calls.append((tool_names.get(index), json.loads(arguments)))
             except json.JSONDecodeError:
                 continue
-        result.tool_call_valid = any(
-            name == "edit_file" and isinstance(args, dict)
+        valid_calls = [
+            (name, args) for name, args in parsed_calls
+            if name == "edit_file" and isinstance(args, dict)
             and all(key in args for key in ("path", "old_str", "new_str"))
-            for name, args in parsed_calls
+        ]
+        result.tool_call_valid = bool(valid_calls)
+        result.edit_applied_valid = any(
+            _verify_edit_file(test_name, args) for _, args in valid_calls
         )
     return result
 
@@ -439,6 +444,7 @@ def print_report(results: list[Result]) -> None:
             ("code", [r.code_valid for r in good if r.code_valid is not None]),
             ("tool_call", [r.tool_call_valid for r in good if r.tool_call_valid is not None]),
             ("git_command", [r.git_command_valid for r in good if r.git_command_valid is not None]),
+            ("edit_applied", [r.edit_applied_valid for r in good if r.edit_applied_valid is not None]),
         )
         truncated = any(r.finish_reason == "length" for r in good)
         if truncated:
@@ -510,6 +516,28 @@ def _verify_git_command(command: str) -> bool:
     return status == ""
 
 
+def _verify_edit_file(test_name: str, args: dict) -> bool:
+    """Applique l'edition produite sur le contexte original du test, puis verifie
+    que le TODO est resolu. Mesure la capacite reelle, pas la seule conformite
+    au format de l'appel d'outil.
+    """
+    original = {
+        "agent_code_python": CODE_CONTEXT,
+        "agent_code_rust": CODE_CONTEXT_RUST,
+        "agent_code_linux": CODE_CONTEXT_LINUX,
+        "agent_code_powershell": CODE_CONTEXT_PS,
+    }.get(test_name)
+    path, old_str, new_str = args.get("path"), args.get("old_str"), args.get("new_str")
+    if original is None or not isinstance(old_str, str) or not isinstance(new_str, str):
+        return False
+    if not isinstance(path, str) or not path.strip():
+        return False
+    if old_str not in original or original.count(old_str) != 1:
+        return False
+    edited = original.replace(old_str, new_str)
+    return "TODO" not in edited
+
+
 def _model_passed_all(group: list[Result]) -> bool:
     """Vrai si tous les tests du modele sont passés (hors ttft_simple, prompt_long et hors run tronqué)."""
     for r in group:
@@ -517,7 +545,7 @@ def _model_passed_all(group: list[Result]) -> bool:
             continue
         if r.error is not None or r.finish_reason == "length":
             return False
-        for flag in (r.tool_call_valid, r.git_command_valid):
+        for flag in (r.tool_call_valid, r.git_command_valid, r.edit_applied_valid):
             if flag is not None and flag is not True:
                 return False
     return True
@@ -603,6 +631,7 @@ def _validation_entries(results: list[Result]) -> list[dict[str, object]]:
             ("code_valid", r.code_valid),
             ("tool_call_valid", r.tool_call_valid),
             ("git_command_valid", r.git_command_valid),
+            ("edit_applied_valid", r.edit_applied_valid),
         ):
             if value is not None:
                 entries.append({

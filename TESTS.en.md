@@ -229,6 +229,10 @@ Validations produced by each test:
 - `agent_code_python`, `agent_code_rust`, `agent_code_linux`,
   `agent_code_powershell`: `tool_call_valid` = at least one `edit_file` call
   whose JSON arguments contain `path`, `old_str` and `new_str`.
+- `agent_code_python`, `agent_code_rust`, `agent_code_linux`,
+  `agent_code_powershell`: `edit_applied_valid` = the produced edit, applied to
+  the original context of the test, makes the `TODO` disappear. Measures real
+  capability, not mere format compliance.
 - `agent_git`: `tool_call_valid` = at least one `run_git` call whose JSON
   arguments contain `command`.
 - `agent_git`: `git_command_valid` = the produced command, executed in a
