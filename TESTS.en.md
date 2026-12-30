@@ -1,274 +1,153 @@
 # Detailed description of the tests
 
-[Français](TESTS.md) | **English**
+[English](TESTS.en.md) | [Français](TESTS.md)
 
-This document details the scenarios, the exact prompts sent, the validations
-and the summary produced by `BenchAll.py`. The README links here for anything
-concerning test content.
+This document describes, for each test of the `BenchAll.py` benchmark:
 
-## Scenarios and prompts sent
+1. the **textual description** of the test (what it measures and why);
+2. the **technical description** (how it is executed);
+3. the **precise expected result data** (which fields, which values, under which conditions).
 
-The benchmark sends its prompts as-is: here are the exact texts, to reproduce
-or compare a measurement. `--runs` / `--max-tokens` / `--agent-max-tokens` only
-change the number of repetitions and the output limits, never the text.
-All tests run with streaming and `temperature=0`; a target in error does not
-stop the others.
+The benchmark sends its prompts as-is: the exact texts are given to reproduce or compare a measurement. `--runs` / `--max-tokens` / `--agent-max-tokens` only change the number of repetitions and the output limits, never the text. All tests run in streaming with `temperature=0`; a target in error does not stop the others.
 
-Common system message (sent for `prompt_long` and the `agent_code` tests):
+Common system message (sent for `prompt_long` and the `agent_code*` tests):
 
 ```text
 Tu es un agent de code expert. Réponds avec du code Python correct et concis. Si une tâche demande une modification de fichier, utilise l'outil fourni.
 ```
 
-The long prompt injects a module of 150 `helper_i` functions (`BIG_FILE`, ~5 k
-tokens of context) in a Python block — that is what makes the prefill
-measurement honest.
+The long prompt injects a module of 150 `helper_i` functions (`BIG_FILE`, ~5 k tokens of context) in a Python block — that is what makes the prefill measurement honest.
 
-### 1. `warmup` — run 0, 32 tokens, not counted in the summary
+## 1. `warmup` — run 0, 32 tokens, not counted in the summary
 
-```text
-Réponds simplement : prêt.
-```
+**Textual description:**
+Measure the time to first token (TTFT) of the very first call to the target, without counting it in the summary or the ranking. It is used to detect a responding target and to warm up the connection.
 
-### 2. `ttft_simple` — 128 tokens, measures TTFT on a short prompt
+**Technical description:**
+- Single message: user `Réponds simplement : prêt.`
+- No system message, no tool.
+- Output limit: 32 tokens (`max_tokens=32`).
+- Execution: run 0, called once before the other tests; the `Result` is neither passed to `print_report` nor to `compute_throughput_ranking`.
 
-```text
-Explique en une phrase ce qu'est la gravité.
-```
+**Expected result data:**
+- No validation produced: `code_valid`, `tool_call_valid`, `edit_applied_valid` are all `None`.
+- No line in the summary, no entry in the ranking.
+- Internal measurement only: `ttft_seconds` (time between the start of the request and the first non-empty chunk).
+- If the target errors: a console message `Warm-up en erreur: ...` only, no impact on the other tests.
 
-### 3. `prompt_long` — measures decode throughput, limit `--max-tokens` (default 1024)
+## 2. `ttft_simple` — 128 tokens, TTFT measurement on a short prompt
 
-- system : the system message above
-- user :
+**Textual description:**
+Measure the TTFT on a short prompt, with no quality validation at all. This test isolates the first-token latency from the generation speed.
 
-````text
-Voici un module Python existant :
-```python
-def helper_0(x):
-    '''Helper 0.'''
-    return x * 0 + 0
-… 149 fonctions de plus, générées par BIG_FILE
-```
-Analyse ce module, puis propose une fonction `summarize_helpers(n: int) -> dict`
-qui calcule pour les n premiers helpers leur somme, leur minimum et leur maximum.
-Donne le code Python complet, documenté, avec validation de n et quelques tests
-pytest. Explique brièvement les cas limites.
-````
+**Technical description:**
+- Single message: user `Explique en une phrase ce qu'est la gravité.`
+- No system message, no tool.
+- Output limit: 128 tokens.
+- Execution: streaming, `temperature=0`, `stream_options={"include_usage": True}`.
+- Not validated and excluded from the weighted throughput ranking.
 
-### 4. `agent_code_python` — limit `--agent-max-tokens` (default 2048), with the `edit_file` tool provided
+**Expected result data:**
+- `ttft_seconds` > 0: time between the start of the request and the first non-empty chunk (content, reasoning or tool call).
+- `generation_seconds` = end − first chunk, strictly positive.
+- No validation: `code_valid`, `tool_call_valid`, `edit_applied_valid` are `None` (the test produces no flag).
+- `finish_reason` captured (e.g. `stop`), `error` absent.
+- No failure or truncation to report for this test.
 
-- system : the system message above
-- user :
+## 3. `prompt_long` — decode throughput measurement, limit `--max-tokens` (default 1024)
 
-````text
-Contexte du projet:
-# src/utils.py
+**Textual description:**
+Measure the decode throughput (tok/s) on a long prompt (~5 k tokens of context) and verify that the generated Python code is syntactically valid.
 
-def normalize_name(name: str) -> str:
-    return name.strip().lower()
+**Technical description:**
+- Messages: system `SYSTEM` + user `LARGE_PROMPT`.
+- `LARGE_PROMPT` embeds `BIG_FILE` (150 `helper_i` functions, ~5 k tokens), then asks for a `summarize_helpers(n: int) -> dict` function: complete, documented code, with `n` validation, a few pytest tests and an explanation of edge cases.
+- Output limit: `--max-tokens` (default 1024).
+- Validation `code_valid`: `_contains_valid_python` extracts each block delimited by ``` (removing the `python`/`py` language line if present) and parses it with `ast.parse`.
 
+**Expected result data:**
+- `code_valid` = `true`: every Python block parses without `SyntaxError`. If no block is delimited by ```, `code_valid` = `false`.
+- `finish_reason` = `stop` (neither truncation `length`, nor tool call `tool_call`).
+- `prompt_tokens` and `completion_tokens` present via the server `usage`; otherwise `completion_tokens` = number of output chunks, source `approximation: chunks de sortie`.
+- `prefill_tokens_per_second` = `prompt_tokens / ttft_seconds` (if `ttft_seconds` > 0).
+- `decode_tokens_per_second` = `completion_tokens / generation_seconds` (if `generation_seconds` > 0).
+- `error` absent, no truncation in the summary.
 
-def unique_names(names: list[str]) -> list[str]:
-    # TODO: preserve the first occurrence and normalized spelling
-    return names
+## 4. `agent_code_python` — limit `--agent-max-tokens` (default 2048), with the `edit_file` tool provided
 
+**Textual description:**
+Verify that the model correctly uses the `edit_file` tool to resolve a `TODO` in a Python file: it must call the tool with exact `path`, `old_str` and `new_str`, and the resulting edit must actually resolve the TODO.
 
-Dans le contexte fourni, modifie src/utils.py : implémente unique_names pour
-supprimer les doublons en ignorant majuscules et espaces, tout en conservant
-la première forme d'origine et l'ordre. Utilise obligatoirement edit_file avec
-path, old_str et new_str.
-````
+**Technical description:**
+- Messages: system `SYSTEM` + user `Contexte du projet:` + `CODE_CONTEXT` (`src/utils.py` with the `unique_names` TODO) + `CODE_TASK` (implement `unique_names` ignoring case and spaces, keeping the first original form and the order; mandatory use of `edit_file`).
+- Tool declared: `edit_file(path, old_str, new_str)`, all three fields required.
+- Output limit: `--agent-max-tokens` (default 2048).
+- Validation 1 `tool_call_valid`: at least one `edit_file` call whose JSON arguments contain `path`, `old_str` and `new_str`.
+- Validation 2 `edit_applied_valid`: `_verify_edit_file` applies `original.replace(old_str, new_str)` to the original context and checks that `TODO` no longer appears. Conditions: `old_str` present exactly once in the original, `old_str`/`new_str` strings, `path` non-empty.
 
-Tool declared for the `agent_code*` tests:
+**Expected result data:**
+- `tool_call_valid` = `true`.
+- `edit_applied_valid` = `true`: after applying the edit, `TODO` absent from the modified context.
+- `finish_reason` = `stop`, `error` absent.
+- No failure and no truncation in the summary (`Validation` column: `N/N`).
 
-```json
-{
-  "type": "function",
-  "function": {
-    "name": "edit_file",
-    "description": "Remplace une portion exacte d'un fichier du projet.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "path": {"type": "string"},
-        "old_str": {"type": "string"},
-The three other variants share the same system message, the same `edit_file`
-tool and the same output limit (`--agent-max-tokens`, default 2048); only the
-nature of the file to modify changes.
+## 5. `agent_code_rust` — limit `--agent-max-tokens` (default 2048)
 
-### 5. `agent_code_rust` — limit `--agent-max-tokens` (default 2048)
+**Textual description:**
+Same goal as `agent_code_python`: call `edit_file` with the right arguments and resolve the `TODO`, this time in a Rust file (`src/utils.rs`, function `unique_names`).
 
-- system : the common system message above
-- user :
+**Technical description:**
+Identical to `agent_code_python` (same system message, same `edit_file` tool, same limit); only `CODE_CONTEXT_RUST` and `CODE_TASK_RUST` change: the context is a `.rs` file and the task targets `src/utils.rs`.
 
-````text
-Contexte du projet:
-// src/utils.rs
+**Expected result data:**
+Identical to `agent_code_python`: `tool_call_valid` = `true`, `edit_applied_valid` = `true` (TODO resolved), `finish_reason` = `stop`, no error, no truncation.
 
-fn normalize_name(name: &str) -> String {
-    name.trim().to_lowercase()
-}
+## 6. `agent_code_linux` — limit `--agent-max-tokens` (default 2048)
 
-fn unique_names(names: Vec<String>) -> Vec<String> {
-    # TODO: preserve the first occurrence and normalized spelling
-    names
-}
+**Textual description:**
+Same goal as `agent_code_python`, in a Bash script (`src/utils.sh`, function `unique_names`).
 
+**Technical description:**
+Identical to `agent_code_python`; only `CODE_CONTEXT_LINUX` and `CODE_TASK_LINUX` change: Bash context and task targeting `src/utils.sh`.
 
-Dans le contexte fourni, modifie src/utils.rs : implémente unique_names pour
-supprimer les doublons en ignorant majuscules et espaces, tout en conservant
-la première forme d'origine et l'ordre. Utilise obligatoirement edit_file avec
-path, old_str et new_str.
-````
+**Expected result data:**
+Identical to `agent_code_python`: `tool_call_valid` = `true`, `edit_applied_valid` = `true`, `finish_reason` = `stop`, no error, no truncation.
 
-Validation: `tool_call_valid` (same definition as `agent_code_python`).
+## 7. `agent_code_powershell` — limit `--agent-max-tokens` (default 2048)
 
-### 6. `agent_code_linux` — limit `--agent-max-tokens` (default 2048)
+**Textual description:**
+Same goal as `agent_code_python`, in a PowerShell script (`src/utils.ps1`, function `Get-UniqueNames`).
 
-- system : the common system message above
-- user :
+**Technical description:**
+Identical to `agent_code_python`; only `CODE_CONTEXT_PS` and `CODE_TASK_PS` change: PowerShell context and task targeting `src/utils.ps1`.
 
-````text
-Contexte du projet:
-#!/usr/bin/env bash
-# src/utils.sh
+**Expected result data:**
+Identical to `agent_code_python`: `tool_call_valid` = `true`, `edit_applied_valid` = `true`, `finish_reason` = `stop`, no error, no truncation.
 
-normalize_name() {
-    printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
-}
+## 8. `agent_git` — limit `--agent-max-tokens` (default 2048), with the `run_git` tool provided
 
-unique_names() {
-    # TODO: preserve the first occurrence and normalized spelling
-    printf '%s\n' "$@"
-}
+**Textual description:**
+Verify that the model commits a modification with a conventional message via the `run_git` tool: the command, executed in a throwaway repository, must produce a commit and a clean status.
 
+**Technical description:**
+- Messages: system `SYSTEM` + user `Contexte du projet:` + `GIT_CONTEXT` (existing repository, uncommitted modification in `src/utils.py`) + `GIT_TASK` (commit with the message `feat: ajouter la fonction`, mandatory use of `run_git`).
+- Tool declared: `run_git(command, cwd)`, `command` required.
+- Output limit: `--agent-max-tokens` (default 2048).
+- Validation 1 `tool_call_valid`: at least one `run_git` call whose JSON arguments contain `command`.
+- Validation 2 `edit_applied_valid`: `_verify_git_command` creates a throwaway repository (`git init`, commit `init`, modification of `src/utils.py`), executes the command via `sh -c`, then verifies with `git log -1 --format=%s` and `git status --porcelain`.
 
-Dans le contexte fourni, modifie src/utils.sh : implémente unique_names pour
-supprimer les doublons en ignorant majuscules et espaces, tout en conservant
-la première forme d'origine et l'ordre. Utilise obligatoirement edit_file avec
-path, old_str et new_str.
-````
+**Expected result data:**
+- `tool_call_valid` = `true`.
+- `edit_applied_valid` = `true`: after executing the command, `git status --porcelain` is empty (commit produced, nothing pending).
+- `finish_reason` = `stop`, `error` absent.
+- No failure and no truncation in the summary.
 
-Validation: `tool_call_valid` (same definition as `agent_code_python`).
+## Summary and ranking
 
-### 7. `agent_code_powershell` — limit `--agent-max-tokens` (default 2048)
+`print_report` groups executions by (target, test) and displays, per group, the medians: TTFT, tok/s throughput, output tokens. The `Validation` column shows `N/N` (N valid runs out of N), `ERREUR` (no valid run) or `†` (at least one truncated run, `finish_reason: length`).
 
-- system : the common system message above
-- user :
+`print_throughput_ranking` ranks models by weighted average throughput (Σ `completion_tokens` / Σ `generation_seconds`, all tests combined except `ttft_simple`):
+- **Group 1** — models that passed all tests (except `ttft_simple` and `prompt_long`, except truncated runs, without validation failure).
+- **Group 2** — the others.
 
-````text
-Contexte du projet:
-# src/utils.ps1
-
-function Normalize-Name {
-    param([string]$Name)
-    $Name.Trim().ToLowerInvariant()
-}
-
-function Get-UniqueNames {
-    param([string[]]$Names)
-    # TODO: preserve the first occurrence and normalized spelling
-    return $Names
-}
-
-
-Dans le contexte fourni, modifie src/utils.ps1 : implémente Get-UniqueNames pour
-supprimer les doublons en ignorant majuscules et espaces, tout en conservant
-la première forme d'origine et l'ordre. Utilise obligatoirement edit_file avec
-path, old_str et new_str.
-````
-
-Validation: `tool_call_valid` (same definition as `agent_code_python`).
-
-### 8. `agent_git` — limit `--agent-max-tokens` (default 2048), with the `run_git` tool provided
-
-- system : the common system message above
-- user :
-
-````text
-Contexte du projet:
-# dépôt git existant
-
-État courant:
-- une modification non commitée dans src/utils.py (ajout d'une fonction)
-- rien d'autre en attente
-
-Dans le contexte fourni, committe la modification de src/utils.py avec un
-message conventionnel 'feat: ajouter la fonction'. Utilise obligatoirement
-l'outil run_git avec une commande git valide.
-````
-
-Tool declared for `agent_git`:
-
-```json
-{
-  "type": "function",
-  "function": {
-    "name": "run_git",
-    "description": "Exécute une commande git dans un dépôt.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "command": {"type": "string"},
-        "cwd": {"type": "string"}
-      },
-      "required": ["command"]
-    }
-  }
-}
-```
-
-Validation: `tool_call_valid` = at least one `run_git` call whose JSON
-arguments contain `command`.
-
-Validations produced by each test:
-
-- `prompt_long`: `code_valid` = every block delimited by ``` is parsed via
-  `ast.parse` (the language line `python`/`py` is removed before analysis); a
-  single malformed block invalidates the test.
-- `agent_code_python`, `agent_code_rust`, `agent_code_linux`,
-  `agent_code_powershell`: `tool_call_valid` = at least one `edit_file` call
-  whose JSON arguments contain `path`, `old_str` and `new_str`.
-- `agent_code_python`, `agent_code_rust`, `agent_code_linux`,
-  `agent_code_powershell`: `edit_applied_valid` = the produced edit, applied to
-  the original context of the test, makes the `TODO` disappear.
-- `agent_git`: `tool_call_valid` = at least one `run_git` call whose JSON
-  arguments contain `command`.
-- `agent_git`: `edit_applied_valid` = the produced command, executed in a
-  throwaway repo, yields a commit and a clean work tree (checked with read-only
-  `git status`). Measures real capability, not mere format compliance.
-- `finish_reason` is captured for every run: a run ending on `length` is
-  truncated and marked `†` in the summary (see below).
-- `token_count_source` indicates whether the tokens come from the server
-  `usage` (`"usage serveur"`) or from a count of output chunks
-  (`"approximation: chunks de sortie"`).
-- `--output` adds a `validations` section: one flat entry per validation
-  produced by each run (`{target, model, test, run, validation, resultat}`),
-  where `resultat` is `true`/`false`/`null`, or the error message if the run
-  failed. This lets you recover the per-validation detail (test + result)
-  without recomputing the summary ratio.
-
-### Summary
-
-`print_report` groups runs by (target, test) and prints the median of TTFT,
-throughput and tokens; the "Validation" column gives the ratio of valid runs,
-a `†` signaling that at least one run of the group was truncated
-(`finish_reason: length`). Columns are aligned with dynamic widths; a group
-without a valid run prints `ERREUR`.
-
-After the summary, `print_throughput_ranking` prints a ranking of models by
-**weighted average throughput** (`Σ completion_tokens / Σ generation_seconds`,
-all tests and all runs combined), ignoring `ttft_simple`. A model that failed at
-least one `agent_code` validation (invalid tool call, network error or missing
-validation) is excluded from the ranking.
-        "new_str": {"type": "string"}
-      },
-      "required": ["path", "old_str", "new_str"]
-    }
-  }
-}
-```
-
-The three other variants share the same system message, the same `edit_file`
-tool and the same output limit (`--agent-max-tokens`, default 2048); only the
-nature of the file to modify changes.
+`--output` writes a detailed JSON: per run `{target, model, test, run, ttft_seconds, generation_seconds, prompt_tokens, completion_tokens, prefill_tokens_per_second, decode_tokens_per_second, finish_reason, code_valid, tool_call_valid, edit_applied_valid, token_count_source, error}`, plus one flat entry per validation `{target, model, test, run, validation, resultat}`. `--log-invalid` writes the full responses of failed runs to `invalid_responses.json`.

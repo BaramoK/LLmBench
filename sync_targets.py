@@ -27,8 +27,11 @@ def main() -> None:
     args = parser.parse_args()
 
     remote_ids = fetch_model_ids(args.url)
-    with open(args.targets, encoding="utf-8") as fh:
-        existing: list[dict] = json.load(fh)
+    try:
+        with open(args.targets, encoding="utf-8") as fh:
+            existing: list[dict] = json.load(fh)
+    except FileNotFoundError:
+        existing = []
 
     by_model = {entry["model"]: entry for entry in existing}
     synced: list[dict] = []

@@ -22,6 +22,8 @@ décodage (tok/s) et la qualité de sortie (code Python valide, appel d'outil
   largeurs figées) ; conservées pour référence, ne pas modifier.
 - `sync_targets.py` — synchronise un fichier de cibles (`targets_*.json`) depuis
   une base URL : `--url` + `--targets` ; la liste `GET /models` fait foi.
+- `web.py` — interface web stdlib (`http.server`) : `GET /` (formulaire),
+  `POST /sync` (sync_targets), `POST /bench` (BenchAll), résultats en texte brut.
 - `targets.json` — configuration des cibles (base_url, model, token) ; ignoré par git.
 - `targets_Local_API.json`, `targets_Remote_API.json` — variantes de cibles ; se choisissent via `--targets <fichier>` (défaut inchangé : `targets.json`).
 - `targets _examle.json` — exemple de configuration (note : espace dans le nom).
@@ -34,6 +36,7 @@ décodage (tok/s) et la qualité de sortie (code Python valide, appel d'outil
 
 - Lancer le banc : `python3 BenchAll.py --targets targets.json`
 - Aperçu des cibles sans appel modèle : `python3 BenchAll.py --dry-run`
+- Interface web : `python3 web.py [port]` (défaut 8000) → ouvrir http://127.0.0.1:8000
 - Vérifier la syntaxe : `python3 -m py_compile BenchAll.py`
 
 ## Conventions
