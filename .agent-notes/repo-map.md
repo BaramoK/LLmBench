@@ -45,7 +45,9 @@ décodage (tok/s) et la qualité de sortie (code Python valide, appel d'outil
 - Lancer le banc : `llmbench --targets targets.json` (ou `python -m llmbench`)
 - Aperçu des cibles sans appel modèle : `llmbench --dry-run`
 - Synchroniser : `llmbench-sync --url <base_url> --targets <fichier>`
-- Interface web : `python3 web/server.py [port]` (défaut 8000)
+- Interface web : `python3 web/server.py [port]` (défaut 8000) ; Docker :
+  `docker compose up` (hôte/port via `LLMBENCH_WEB_HOST`/`LLMBENCH_WEB_PORT`,
+  `targets.json` monté en volume lecture seule).
 - Tests : `pytest tests/` (avec `PYTHONPATH=src` ou package installé)
 
 ## Conventions
