@@ -20,6 +20,9 @@ OpenAI-compatible targets, then summarizes with medians.
   `python3 llmbench-sync --url <base_url> --targets <file>`; the model list
   returned by `GET {base_url}/models` is authoritative.
 - `.agent-notes/repo-map.md` — repository map: tree, conventions, entry points.
+- `web/server.py` — stdlib-only web interface (`http.server`): `GET /` (form),
+  `POST /sync` (llmbench-sync), `POST /bench` (llmbench). Run:
+  `python3 web/server.py [port]` (default 8000).
 
 ## Prerequisites
 
@@ -100,12 +103,40 @@ Options:
 | `--api-key` | per-target key | Overrides the key for all targets |
 | `--output` | — | Writes the detailed results as JSON: `results` (dataclass `Result` per run), `validations` (one entry per validation: test, validation, result) and `classement` |
 | `--dry-run` | — | Validates and prints the targets, without contacting the models |
+| `--log-invalid` | — | Writes the full responses of failed runs to `invalid_responses.json` |
 
 Output: one line per run during execution, then the median summary;
 `--output` adds the full detail (dataclass `Result`: target, model, test,
 run, tokens, throughput, validations, `finish_reason`, error). Exit codes:
 `0` success;
 `2` configuration, argument or write error.
+
+## Web interface
+
+`web/server.py` exposes the benchmark to the browser: trigger target sync and
+the benchmark itself without a command line. Stdlib only (`http.server`,
+`subprocess`, `json`) — no external dependency.
+
+```bash
+python3 web/server.py [port]   # default: 8000, listens on 127.0.0.1
+```
+
+Open `http://127.0.0.1:8000`, which shows a form with two operations:
+
+- **1. Sync targets** — API base URL (the list returned by
+  `GET {base_url}/models` is authoritative) and the targets file to write; runs
+  `llmbench-sync` as a subprocess.
+- **2. Run the benchmark** — targets file, `--runs`, `--max-tokens`,
+  `--agent-max-tokens`, checkboxes for `--dry-run` and `--log-invalid`; runs
+  `llmbench` as a subprocess.
+
+Technical constraints:
+
+- Subprocesses receive `PYTHONPATH=src`: the package is not installed in the
+  target Python environment, the module is resolved from the sources.
+- Benchmark timeout configurable via the `BENCH_TIMEOUT` environment variable
+  (default: 1800 seconds); sync: fixed 60 seconds.
+- Results are returned as plain text (`stdout` + `stderr` of the subprocess).
 
 ## Archived versions
 

@@ -23,6 +23,9 @@ cibles distantes OpenAI-compatibles, puis résumé en médianes.
   modèles renvoyée par `GET {base_url}/models` fait foi.
 - `.agent-notes/repo-map.md` — carte du dépôt : arborescence, conventions,
   points d'entrée.
+- `web/server.py` — interface web stdlib (`http.server`) : `GET /` (formulaire),
+  `POST /sync` (llmbench-sync), `POST /bench` (llmbench). Lancer :
+  `python3 web/server.py [port]` (défaut 8000).
 
 ## Prérequis
 
@@ -103,12 +106,40 @@ Options :
 | `--api-key` | clé de chaque cible | Remplace la clé pour toutes les cibles |
 | `--output` | — | Écrit les résultats détaillés au format JSON : `results` (dataclass `Result` par run), `validations` (une entrée par validation : test, validation, resultat) et `classement` |
 | `--dry-run` | — | Valide et affiche les cibles, sans contacter les modèles |
+| `--log-invalid` | — | Écrit les réponses complètes des runs échoués dans `invalid_responses.json` |
 
 Sortie : une ligne par run pendant l'exécution, puis le résumé en médianes ;
 `--output` ajoute le détail complet (dataclass `Result` : cible, modèle, test,
 run, tokens, débits, validations, `finish_reason`, erreur). Codes de sortie :
 `0` succès ;
 `2` erreur de configuration, d'arguments ou d'écriture.
+
+## Interface web
+
+`web/server.py` expose le banc au navigateur : déclencher la synchronisation des
+cibles et le banc sans ligne de commande. Stdlib pure (`http.server`,
+`subprocess`, `json`) — aucune dépendance externe.
+
+```bash
+python3 web/server.py [port]   # défaut : 8000, écoute sur 127.0.0.1
+```
+
+Ouvrir `http://127.0.0.1:8000`, qui affiche un formulaire avec deux opérations :
+
+- **1. Synchroniser les cibles** — base URL de l'API (la liste renvoyée par
+  `GET {base_url}/models` fait foi) et fichier de cibles à écrire ; exécute
+  `llmbench-sync` en sous-processus.
+- **2. Lancer le banc** — fichier de cibles, `--runs`, `--max-tokens`,
+  `--agent-max-tokens`, cases à cocher `--dry-run` et `--log-invalid` ; exécute
+  `llmbench` en sous-processus.
+
+Contraintes techniques :
+
+- Les sous-processus reçoivent `PYTHONPATH=src` : le package n'est pas installé
+  dans l'environnement Python cible, le module est résolu depuis les sources.
+- Timeout du banc configurable via la variable d'environnement `BENCH_TIMEOUT`
+  (défaut : 1800 secondes) ; synchronisation : 60 secondes fixes.
+- Les résultats sont renvoyés en texte brut (`stdout` + `stderr` du sous-processus).
 
 ## Versions archivées
 

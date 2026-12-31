@@ -28,7 +28,9 @@ décodage (tok/s) et la qualité de sortie (code Python valide, appel d'outil
   - `prompts.py` — prompts, contextes et définitions d'outils des scénarios.
   - `utils.py` — `short_model` (raccourcissement d'identifiant pour affichage).
 - `web/server.py` — interface web stdlib (`http.server`) : `GET /`,
-  `POST /sync` (llmbench-sync), `POST /bench` (llmbench), résultats texte brut.
+  `POST /sync` (llmbench-sync), `POST /bench` (llmbench), résultats texte brut ;
+  `_run()` injecte `PYTHONPATH=src` dans le sous-processus (le package n'est pas
+  installé dans l'environnement cible).
 - `tests/` — `test_units.py` (tests pytest des fonctions pures) +
   `fixtures/` (JSON : cibles, résultats, réponses invalides) + `cmd_test.txt`.
 - `configs/targets.example.json` — exemple de configuration sans secrets.
