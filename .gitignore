@@ -1,3 +1,7 @@
 targets*.json
 __pycache__/
-test/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+invalid_responses.json
