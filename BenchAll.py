@@ -206,6 +206,24 @@ def load_targets(path: Path) -> list[dict[str, str]]:
     return targets
 
 
+_MODEL_ID_RE = re.compile(r"^[A-Za-z0-9_-]+:(?P<owner>[^/]+)/(?P<repo>[^/]+)/(?P<file>[^/]+)$")
+
+
+def _short_model(model: str) -> str:
+    """Raccourcit un identifiant complet pour l'affichage uniquement.
+
+    ``hf:owner/repo-GGUF/file-quant.gguf`` -> ``owner/file-quant``.
+    Tout ce qui ne suit pas ce pattern (ex. ``gpt-4o``) est retourné tel quel.
+    """
+    m = _MODEL_ID_RE.match(model.strip())
+    if not m:
+        return model
+    name = m["file"]
+    if name.endswith(".gguf"):
+        name = name[: -len(".gguf")]
+    return f"{m['owner']}/{name}"
+
+
 def _has_output(delta: Any) -> bool:
     return bool(
         getattr(delta, "content", None)
@@ -435,7 +453,7 @@ async def benchmark_target(
     )
     results: list[Result] = []
     try:
-        print(f"\n--- {target['name']} ({target['model']}) ---")
+        print(f"\n--- {_short_model(target['name'])} ---")
         warmup = await run_stream(
             client, target, "warmup", [{"role": "user", "content": "Réponds simplement : prêt."}], 32, 0
         )
@@ -505,9 +523,10 @@ def print_report(results: list[Result]) -> None:
     lignes: list[tuple[str, str, str, str, str, str]] = []
     any_truncated = False
     for (target, test_name), group in grouped.items():
+        short = _short_model(target)
         good = [result for result in group if result.error is None]
         if not good:
-            lignes.append((target, test_name, "ERREUR", "-", "-", "-"))
+            lignes.append((short, test_name, "ERREUR", "-", "-", "-"))
             continue
         dimensions = (
             ("code", [r.code_valid for r in good if r.code_valid is not None]),
@@ -527,7 +546,7 @@ def print_report(results: list[Result]) -> None:
             if truncated:
                 validation += " †"
             lignes.append((
-                target, f"{test_name}:{nom}",
+                short, f"{test_name}:{nom}",
                 f"{ttft if ttft is not None else 0:.3f}s",
                 f"{tps if tps is not None else 0:.1f}",
                 f"{tokens if tokens is not None else 0:.0f}",
@@ -681,7 +700,7 @@ def print_throughput_ranking(results: list[Result]) -> None:
 
     def afficher(titre: str, entrees: list[dict[str, object]]) -> None:
         lignes: list[tuple[str, str, str]] = [
-            (str(e["rang"]), str(e["model"]), f"{e['debit']:.1f}" if e['debit'] is not None else "-")
+            (str(e["rang"]), _short_model(str(e["model"])), f"{e['debit']:.1f}" if e['debit'] is not None else "-")
             for e in entrees
         ]
         for ligne in (entetes, *lignes):
