@@ -21,7 +21,9 @@ ALLOWED_TARGETS_RE = re.compile(r"^targets[A-Za-z0-9_.-]*\.json$")
 
 
 def _run(cmd: list[str], timeout: int) -> dict:
-    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout, env=env)
     return {"ok": proc.returncode == 0, "returncode": proc.returncode,
             "stdout": proc.stdout, "stderr": proc.stderr}
 
