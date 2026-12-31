@@ -1,8 +1,8 @@
 # Description détaillée des tests
 
-**Français** | [English](TESTS.en.md)
+**Français** | [English](docs/tests.en.md)
 
-Ce document décrit, pour chaque test du banc `BenchAll.py` :
+Ce document décrit, pour chaque test du banc `llmbench` :
 
 1. la **description textuelle** du test (ce qu'il mesure et pourquoi) ;
 2. la **description technique** (comment il est exécuté) ;

@@ -11,13 +11,13 @@ OpenAI-compatible targets, then summarizes with medians.
 
 ## Composition
 
-- `BenchAll.py` — active benchmark: scenarios, validations and median summary.
-- `archives/Bench.py`, `archives/BenchCode.py` — old versions (single-test,
+- `llmbench` — active benchmark: scenarios, validations and median summary.
+- `legacy/Bench.py`, `legacy/BenchCode.py` — old versions (single-test,
   fixed widths), kept for reference; do not use them for rendering fixes.
 - `targets.json` — target configuration (base_url, model, token); ignored by
   git because it contains API keys.
-- `sync_targets.py` — syncs a targets file from a base URL:
-  `python3 sync_targets.py --url <base_url> --targets <file>`; the model list
+- `llmbench-sync` — syncs a targets file from a base URL:
+  `python3 llmbench-sync --url <base_url> --targets <file>`; the model list
   returned by `GET {base_url}/models` is authoritative.
 - `.agent-notes/repo-map.md` — repository map: tree, conventions, entry points.
 
@@ -27,12 +27,12 @@ Python 3.10+ and a single runtime dependency:
 
 ```bash
 python -m pip install openai
-python3 BenchAll.py --help  # CLI options
+python3 llmbench --help  # CLI options
 ```
 
 ## Configuration
 
-Targets are defined in `targets.json` (copy `targets _examle.json`):
+Targets are defined in `targets.json` (copy `configs/targets.example.json`):
 
 ```json
 [
@@ -56,7 +56,7 @@ Fields:
 ## Test scenarios
 
 The benchmark runs a warm-up then seven tests. For the full detail (exact prompts
-sent, `edit_file` tool, validations and summary): see [TESTS.en.md](TESTS.en.md).
+sent, `edit_file` tool, validations and summary): see [docs/tests.en.md](docs/tests.en.md).
 
 | Test | Goal | Measure |
 | --- | --- | --- |
@@ -82,11 +82,11 @@ stop the others.
 ## Usage
 
 ```bash
-python3 BenchAll.py                          # default targets from targets.json
-python3 BenchAll.py --dry-run                # validate config without model calls
-python3 BenchAll.py --runs 3 --output results.json
-python3 BenchAll.py --targets targets_Remote_API.json    # pick another targets file
-python3 BenchAll.py --targets targets_Local_API.json
+python3 llmbench                          # default targets from targets.json
+python3 llmbench --dry-run                # validate config without model calls
+python3 llmbench --runs 3 --output results.json
+python3 llmbench --targets targets_Remote_API.json    # pick another targets file
+python3 llmbench --targets targets_Local_API.json
 ```
 
 Options:
@@ -109,10 +109,10 @@ run, tokens, throughput, validations, `finish_reason`, error). Exit codes:
 
 ## Archived versions
 
-Two old scripts are kept in `archives/` — unmaintained, useful only to compare
+Two old scripts are kept in `legacy/` — unmaintained, useful only to compare
 old measurements.
 
-### `archives/BenchCode.py`
+### `legacy/BenchCode.py`
 
 Four single-turn tasks (`TASKS`), each sent with the same system message —
 `"Tu es un agent de code expert. Tu réponds avec du code correct et concis. Mets le
@@ -157,7 +157,7 @@ The two other scenarios:
 
 The warm-up sends `"Écris hello world en Python."` (64 tokens, not counted).
 
-### `archives/Bench.py`
+### `legacy/Bench.py`
 
 Single-request smoke test, one prompt, no report:
 

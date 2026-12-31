@@ -2,7 +2,7 @@
 
 > Générée par le skill `repo-cartography`. À lire en premier sur une nouvelle
 > tâche, à mettre à jour (pas à reconstruire) quand le dépôt change.
-> Dernière mise à jour : 2026-12-24
+> Dernière mise à jour : 2026-12-31
 
 ## Objectif
 
@@ -13,31 +13,38 @@ décodage (tok/s) et la qualité de sortie (code Python valide, appel d'outil
 
 ## Arborescence
 
-- `BenchAll.py` — banc d'essai principal (async, client OpenAI) : cibles, tests,
-  dataclass `Result` (dont `finish_reason`), `print_report` (marqueur † de
-  troncature), `print_throughput_ranking` (classement par débit moyen pondéré), CLI
-  (`--dry-run`, `--runs`, `--max-tokens`,
-  `--agent-max-tokens`, `--api-key`, `--output`).
-- `archives/Bench.py`, `archives/BenchCode.py` — anciennes versions (mono-test,
-  largeurs figées) ; conservées pour référence, ne pas modifier.
-- `sync_targets.py` — synchronise un fichier de cibles (`targets_*.json`) depuis
-  une base URL : `--url` + `--targets` ; la liste `GET /models` fait foi.
-- `web.py` — interface web stdlib (`http.server`) : `GET /` (formulaire),
-  `POST /sync` (sync_targets), `POST /bench` (BenchAll), résultats en texte brut.
+- `src/llmbench/` — package installable (`pyproject.toml`, console scripts
+  `llmbench` et `llmbench-sync`) :
+  - `cli.py` — points d'entrée CLI (`--dry-run`, `--runs`, `--max-tokens`,
+    `--agent-max-tokens`, `--api-key`, `--output`, `--log-invalid`).
+  - `bench.py` — dataclass `Result`, `run_stream`, `benchmark_target`, matrice
+    des tests (`ttft_simple`, `prompt_long`, `agent_code_*`, `agent_git`).
+  - `validate.py` — validations : `contains_valid_python`, `verify_edit_file`,
+    `verify_git_command`, `tool_call_failure_reasons`.
+  - `report.py` — `print_report` (marqueur † de troncature),
+    `print_throughput_ranking` (classement par débit moyen pondéré), `median`.
+  - `targets.py` — `load_targets` (validation du fichier de cibles).
+  - `sync.py` — synchronisation depuis une base URL (`GET /models` fait foi).
+  - `prompts.py` — prompts, contextes et définitions d'outils des scénarios.
+  - `utils.py` — `short_model` (raccourcissement d'identifiant pour affichage).
+- `web/server.py` — interface web stdlib (`http.server`) : `GET /`,
+  `POST /sync` (llmbench-sync), `POST /bench` (llmbench), résultats texte brut.
+- `tests/` — `test_units.py` (tests pytest des fonctions pures) +
+  `fixtures/` (JSON : cibles, résultats, réponses invalides) + `cmd_test.txt`.
+- `configs/targets.example.json` — exemple de configuration sans secrets.
+- `docs/tests.md`, `docs/tests.en.md` — détail des tests : prompts exacts,
+  validations, résumé et classement ; le README renvoie ici.
+- `legacy/Bench.py`, `legacy/BenchCode.py` — anciennes versions ; ne pas modifier.
 - `targets.json` — configuration des cibles (base_url, model, token) ; ignoré par git.
-- `targets_Local_API.json`, `targets_Remote_API.json` — variantes de cibles ; se choisissent via `--targets <fichier>` (défaut inchangé : `targets.json`).
-- `targets _examle.json` — exemple de configuration (note : espace dans le nom).
-- `README.md` — description du projet + exemple de `targets.json`.
-- `TESTS.md` — détail des tests : prompts exacts, outil `edit_file`, validations,
-  résumé et classement ; le README renvoie ici pour le contenu des tests.
 - `.agent-notes/repo-map.md` — cette carte.
 
 ## Points d'entrée
 
-- Lancer le banc : `python3 BenchAll.py --targets targets.json`
-- Aperçu des cibles sans appel modèle : `python3 BenchAll.py --dry-run`
-- Interface web : `python3 web.py [port]` (défaut 8000) → ouvrir http://127.0.0.1:8000
-- Vérifier la syntaxe : `python3 -m py_compile BenchAll.py`
+- Lancer le banc : `llmbench --targets targets.json` (ou `python -m llmbench`)
+- Aperçu des cibles sans appel modèle : `llmbench --dry-run`
+- Synchroniser : `llmbench-sync --url <base_url> --targets <fichier>`
+- Interface web : `python3 web/server.py [port]` (défaut 8000)
+- Tests : `pytest tests/` (avec `PYTHONPATH=src` ou package installé)
 
 ## Conventions
 
@@ -47,17 +54,18 @@ décodage (tok/s) et la qualité de sortie (code Python valide, appel d'outil
   `prompt_long`, `agent_code_python`, `agent_code_rust`, `agent_code_linux`,
   `agent_code_powershell`, `agent_git`).
 - Commits / branches : messages conventionnels (`fix(...)`, `chore(...)`,
-  `docs(...)`) ; une branche par correctif.
+  `docs(...)`, `refactor(...)`) ; une branche par correctif.
 
 ## Dépendances clés
 
 - `openai` — client OpenAI-compatibles pour interroger les cibles (seule
-dépendance runtime ; `python -m pip install openai`).
-- `statistics` — médianes du résumé (`print_report`).
+  dépendance runtime ; déclarée dans `pyproject.toml`).
+- `statistics` — médianes du résumé (`report.median`).
+- `pytest` — dépendance dev uniquement.
 
 ## Zones à éviter
 
-- `archives/` — anciennes versions à largeurs figées ; ne pas s'en servir pour les
-  corrections de rendu (seul `BenchAll.py` est le banc actif).
-- `__pycache__/` — compilés ; autrefois suivis par git, maintenant ignorés.
+- `legacy/` — anciennes versions à largeurs figées ; ne pas s'en servir pour les
+  corrections de rendu.
+- `__pycache__/`, `.pytest_cache/` — ignorés par git.
 - `targets.json` — contient les tokens (secrets) ; ignoré par git, ne pas committer.

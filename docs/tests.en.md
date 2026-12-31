@@ -1,8 +1,8 @@
 # Detailed description of the tests
 
-[English](TESTS.en.md) | [Français](TESTS.md)
+[English](docs/tests.en.md) | [Français](docs/tests.md)
 
-This document describes, for each test of the `BenchAll.py` benchmark:
+This document describes, for each test of the `llmbench` benchmark:
 
 1. the **textual description** of the test (what it measures and why);
 2. the **technical description** (how it is executed);
