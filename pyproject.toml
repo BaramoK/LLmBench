@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llmbench"
+version = "0.1.0"
+description = "Banc d'essai LLM orienté agent de code : TTFT, débit de décodage, qualité de sortie."
+requires-python = ">=3.10"
+dependencies = ["openai"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+llmbench = "llmbench.cli:main"
+llmbench-sync = "llmbench.sync:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

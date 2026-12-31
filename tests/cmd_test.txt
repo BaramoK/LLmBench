@@ -1,0 +1,2 @@
+python3 sync_targets.py --targets ./test/targets_Local_API.json --url http://192.168.10.100:10100/inference/v1
+nix-shell -p "python3.withPackages (ps: [ ps.openai ])" --run "python3 BenchAll.py --targets ./test/targets_Local_API.json --output ./test/results_Local_API.json --run 1 --max-tokens 8192 --log-invalid"

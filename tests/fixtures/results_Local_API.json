@@ -1,0 +1,450 @@
+{
+  "results": [
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "ttft_simple",
+      "run": 1,
+      "ttft_seconds": 0.08309450600017954,
+      "generation_seconds": 1.00393796499975,
+      "prompt_tokens": 22,
+      "completion_tokens": 128,
+      "prefill_tokens_per_second": 264.75877959912856,
+      "decode_tokens_per_second": 127.49791766270327,
+      "token_count_source": "usage serveur",
+      "finish_reason": "length",
+      "code_valid": null,
+      "tool_call_valid": null,
+      "edit_applied_valid": null,
+      "error": null
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "prompt_long",
+      "run": 1,
+      "ttft_seconds": 1.205082333000064,
+      "generation_seconds": 46.592283855000005,
+      "prompt_tokens": 4448,
+      "completion_tokens": 8192,
+      "prefill_tokens_per_second": 3691.0341129362187,
+      "decode_tokens_per_second": 175.8231046474208,
+      "token_count_source": "usage serveur",
+      "finish_reason": "length",
+      "code_valid": false,
+      "tool_call_valid": null,
+      "edit_applied_valid": null,
+      "error": null
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_python",
+      "run": 1,
+      "ttft_seconds": 0.18969687100025112,
+      "generation_seconds": 3.706931747999988,
+      "prompt_tokens": 456,
+      "completion_tokens": 441,
+      "prefill_tokens_per_second": 2403.8351164969736,
+      "decode_tokens_per_second": 118.96631229801683,
+      "token_count_source": "usage serveur",
+      "finish_reason": "tool_calls",
+      "code_valid": null,
+      "tool_call_valid": true,
+      "edit_applied_valid": true,
+      "error": null
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_rust",
+      "run": 1,
+      "ttft_seconds": 0.11038462399983473,
+      "generation_seconds": 4.443027652000183,
+      "prompt_tokens": 461,
+      "completion_tokens": 559,
+      "prefill_tokens_per_second": 4176.306294259699,
+      "decode_tokens_per_second": 125.81510712595876,
+      "token_count_source": "usage serveur",
+      "finish_reason": "tool_calls",
+      "code_valid": null,
+      "tool_call_valid": true,
+      "edit_applied_valid": true,
+      "error": null
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_linux",
+      "run": 1,
+      "ttft_seconds": 0.09066878200019346,
+      "generation_seconds": 4.826186458999928,
+      "prompt_tokens": 470,
+      "completion_tokens": 565,
+      "prefill_tokens_per_second": 5183.702589045446,
+      "decode_tokens_per_second": 117.06965837309943,
+      "token_count_source": "usage serveur",
+      "finish_reason": "stop",
+      "code_valid": null,
+      "tool_call_valid": false,
+      "edit_applied_valid": false,
+      "error": null
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_powershell",
+      "run": 1,
+      "ttft_seconds": 0.09833854299995437,
+      "generation_seconds": 4.303140224999879,
+      "prompt_tokens": 472,
+      "completion_tokens": 624,
+      "prefill_tokens_per_second": 4799.7457111014855,
+      "decode_tokens_per_second": 145.0103801811426,
+      "token_count_source": "usage serveur",
+      "finish_reason": "tool_calls",
+      "code_valid": null,
+      "tool_call_valid": true,
+      "edit_applied_valid": true,
+      "error": null
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_git",
+      "run": 1,
+      "ttft_seconds": 0.19482900299999528,
+      "generation_seconds": 2.3688169689999086,
+      "prompt_tokens": 400,
+      "completion_tokens": 298,
+      "prefill_tokens_per_second": 2053.082415044795,
+      "decode_tokens_per_second": 125.8011927049867,
+      "token_count_source": "usage serveur",
+      "finish_reason": "tool_calls",
+      "code_valid": null,
+      "tool_call_valid": true,
+      "edit_applied_valid": false,
+      "error": null
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "ttft_simple",
+      "run": 1,
+      "ttft_seconds": 1.7069130059999225,
+      "generation_seconds": 8.708358890999989,
+      "prompt_tokens": 34,
+      "completion_tokens": 128,
+      "prefill_tokens_per_second": 19.91899990244819,
+      "decode_tokens_per_second": 14.698521455321146,
+      "token_count_source": "usage serveur",
+      "finish_reason": "length",
+      "code_valid": null,
+      "tool_call_valid": null,
+      "edit_applied_valid": null,
+      "error": null
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "prompt_long",
+      "run": 1,
+      "ttft_seconds": 7.564965848000156,
+      "generation_seconds": 39.368862099000125,
+      "prompt_tokens": 4460,
+      "completion_tokens": 2357,
+      "prefill_tokens_per_second": 589.5598327359306,
+      "decode_tokens_per_second": 59.869650132962875,
+      "token_count_source": "usage serveur",
+      "finish_reason": "stop",
+      "code_valid": true,
+      "tool_call_valid": null,
+      "edit_applied_valid": null,
+      "error": null
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_python",
+      "run": 1,
+      "ttft_seconds": 1.6368095410002752,
+      "generation_seconds": 2.1528063920000022,
+      "prompt_tokens": 358,
+      "completion_tokens": 149,
+      "prefill_tokens_per_second": 218.71817766972546,
+      "decode_tokens_per_second": 69.21198327619972,
+      "token_count_source": "usage serveur",
+      "finish_reason": "tool_calls",
+      "code_valid": null,
+      "tool_call_valid": true,
+      "edit_applied_valid": true,
+      "error": null
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_rust",
+      "run": 1,
+      "ttft_seconds": 0.43110111299984055,
+      "generation_seconds": 2.044798812999943,
+      "prompt_tokens": 363,
+      "completion_tokens": 168,
+      "prefill_tokens_per_second": 842.0298372092913,
+      "decode_tokens_per_second": 82.15967210658033,
+      "token_count_source": "usage serveur",
+      "finish_reason": "tool_calls",
+      "code_valid": null,
+      "tool_call_valid": true,
+      "edit_applied_valid": true,
+      "error": null
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_linux",
+      "run": 1,
+      "ttft_seconds": 0.41313995200016507,
+      "generation_seconds": 3.1502230139999483,
+      "prompt_tokens": 372,
+      "completion_tokens": 192,
+      "prefill_tokens_per_second": 900.4212693519686,
+      "decode_tokens_per_second": 60.94806594540457,
+      "token_count_source": "usage serveur",
+      "finish_reason": "tool_calls",
+      "code_valid": null,
+      "tool_call_valid": true,
+      "edit_applied_valid": true,
+      "error": null
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_powershell",
+      "run": 1,
+      "ttft_seconds": 0.426150480999695,
+      "generation_seconds": 3.1702932640000654,
+      "prompt_tokens": 374,
+      "completion_tokens": 188,
+      "prefill_tokens_per_second": 877.6242587422252,
+      "decode_tokens_per_second": 59.30050766432696,
+      "token_count_source": "usage serveur",
+      "finish_reason": "tool_calls",
+      "code_valid": null,
+      "tool_call_valid": true,
+      "edit_applied_valid": true,
+      "error": null
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_git",
+      "run": 1,
+      "ttft_seconds": 2.1837966939997386,
+      "generation_seconds": 2.6885548750001362,
+      "prompt_tokens": 302,
+      "completion_tokens": 138,
+      "prefill_tokens_per_second": 138.29126164985217,
+      "decode_tokens_per_second": 51.328690101589615,
+      "token_count_source": "usage serveur",
+      "finish_reason": "tool_calls",
+      "code_valid": null,
+      "tool_call_valid": true,
+      "edit_applied_valid": true,
+      "error": null
+    }
+  ],
+  "validations": [
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "prompt_long",
+      "run": 1,
+      "validation": "code_valid",
+      "resultat": false
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_python",
+      "run": 1,
+      "validation": "tool_call_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_python",
+      "run": 1,
+      "validation": "edit_applied_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_rust",
+      "run": 1,
+      "validation": "tool_call_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_rust",
+      "run": 1,
+      "validation": "edit_applied_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_linux",
+      "run": 1,
+      "validation": "tool_call_valid",
+      "resultat": false
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_linux",
+      "run": 1,
+      "validation": "edit_applied_valid",
+      "resultat": false
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_powershell",
+      "run": 1,
+      "validation": "tool_call_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_code_powershell",
+      "run": 1,
+      "validation": "edit_applied_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_git",
+      "run": 1,
+      "validation": "tool_call_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+      "test": "agent_git",
+      "run": 1,
+      "validation": "edit_applied_valid",
+      "resultat": false
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "prompt_long",
+      "run": 1,
+      "validation": "code_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_python",
+      "run": 1,
+      "validation": "tool_call_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_python",
+      "run": 1,
+      "validation": "edit_applied_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_rust",
+      "run": 1,
+      "validation": "tool_call_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_rust",
+      "run": 1,
+      "validation": "edit_applied_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_linux",
+      "run": 1,
+      "validation": "tool_call_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_linux",
+      "run": 1,
+      "validation": "edit_applied_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_powershell",
+      "run": 1,
+      "validation": "tool_call_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_code_powershell",
+      "run": 1,
+      "validation": "edit_applied_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_git",
+      "run": 1,
+      "validation": "tool_call_valid",
+      "resultat": true
+    },
+    {
+      "target": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "test": "agent_git",
+      "run": 1,
+      "validation": "edit_applied_valid",
+      "resultat": true
+    }
+  ],
+  "classement": {
+    "ok": [
+      {
+        "rang": 1,
+        "model": "hf:mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+        "debit": 60.71264496150867
+      }
+    ],
+    "exclu": [
+      {
+        "rang": 1,
+        "model": "hf:ccore/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q8_0.gguf",
+        "debit": 161.21584577746918
+      }
+    ]
+  }
+}
