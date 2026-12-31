@@ -5,3 +5,4 @@ __pycache__/
 build/
 dist/
 invalid_responses.json
+targets.json
